@@ -1,0 +1,11 @@
+services:
+  luma-finance:
+    build: .
+    container_name: luma-finance
+    restart: unless-stopped
+    ports:
+      - "3456:3456"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data

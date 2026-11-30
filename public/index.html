@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Luma — Personal Finance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js" async></script>
+  <style>#appShell[data-font="rounded"] { --font-body: "Nunito", "SF Pro Rounded", ui-rounded, sans-serif; --font-display: "Nunito", "SF Pro Rounded", ui-rounded, sans-serif; }</style>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; min-height: 100%; overflow-x: hidden; }
+
+    /* ============================================================
+       3 POPULAR APP STYLES x LIGHT & DARK THEMES
+       1. copilot   — Copilot Money / Apple Wallet (calm, native iOS rounded)
+       2. monarch   — Monarch Money / Wealthfront (warm editorial wealth)
+       3. robinhood — Robinhood / Cash App (bold, crisp, OLED stark + electric green)
+       ============================================================ */
+
+    /* 1. COPILOT / APPLE WALLET */
+    #appShell[data-style="copilot"][data-mode="light"] {
+      --bg: #f6f7f9;
+      --sidebar: #eef0f4;
+      --surface: #ffffff;
+      --hover: #f2f4f7;
+      --line: rgba(15, 23, 42, 0.08);
+      --ink: #111318;
+      --muted: #6c727f;
+      --brand: #111318;
+      --brand-ink: #ffffff;
+      --accent: #007aff;
+      --pos: #18a957;
+      --neg: #e5484d;
+      --warn: #d97706;
+      --radius: 16px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --c1: #007aff; --c2: #18a957; --c3: #f59e0b; --c4: #ec4899; --c5: #6366f1; --c6: #06b6d4;
+    }
+    #appShell[data-style="copilot"][data-mode="dark"] {
+      --bg: #111214;
+      --sidebar: #16181c;
+      --surface: #1b1d22;
+      --hover: #23262d;
+      --line: rgba(255, 255, 255, 0.08);
+      --ink: #f4f5f7;
+      --muted: #8e95a3;
+      --brand: #f4f5f7;
+      --brand-ink: #111214;
+      --accent: #3b9eff;
+      --pos: #30d158;
+      --neg: #ff453a;
+      --warn: #ff9f0a;
+      --radius: 16px;
+      --shadow: none;
+      --c1: #3b9eff; --c2: #30d158; --c3: #ff9f0a; --c4: #ff375f; --c5: #818cf8; --c6: #64d2ff;
+    }
+
+    /* 2. MONARCH / WEALTHFRONT */
+    #appShell[data-style="monarch"][data-mode="light"] {
+      --bg: #fcfbf8;
+      --sidebar: #f5f2eb;
+      --surface: #ffffff;
+      --hover: #f7f4ee;
+      --line: #e8e2d6;
+      --ink: #1b1917;
+      --muted: #78716c;
+      --brand: #e85d2a;
+      --brand-ink: #ffffff;
+      --accent: #e85d2a;
+      --pos: #1d7a5f;
+      --neg: #c83e37;
+      --warn: #c97a16;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(27, 25, 23, 0.04);
+      --c1: #e85d2a; --c2: #1d7a5f; --c3: #2b6cb0; --c4: #c97a16; --c5: #b83280; --c6: #4c51bf;
+    }
+    #appShell[data-style="monarch"][data-mode="dark"] {
+      --bg: #161514;
+      --sidebar: #1c1a18;
+      --surface: #211f1c;
+      --hover: #2a2723;
+      --line: rgba(245, 238, 226, 0.09);
+      --ink: #f5f2ec;
+      --muted: #a1998e;
+      --brand: #ff7242;
+      --brand-ink: #161514;
+      --accent: #ff7242;
+      --pos: #34b88d;
+      --neg: #ef6461;
+      --warn: #eab308;
+      --radius: 12px;
+      --shadow: none;
+      --c1: #ff7242; --c2: #34b88d; --c3: #60a5fa; --c4: #eab308; --c5: #f472b6; --c6: #818cf8;
+    }
+
+    /* 3. ROBINHOOD / CASH APP */
+    #appShell[data-style="robinhood"][data-mode="light"] {
+      --bg: #ffffff;
+      --sidebar: #fafafa;
+      --surface: #ffffff;
+      --hover: #f5f6f7;
+      --line: #e5e8eb;
+      --ink: #000000;
+      --muted: #6a7279;
+      --brand: #00c805;
+      --brand-ink: #ffffff;
+      --accent: #00c805;
+      --pos: #00c805;
+      --neg: #ff5000;
+      --warn: #e09100;
+      --radius: 10px;
+      --shadow: none;
+      --c1: #00c805; --c2: #000000; --c3: #ff5000; --c4: #008cff; --c5: #e09100; --c6: #6a7279;
+    }
+    #appShell[data-style="robinhood"][data-mode="dark"] {
+      --bg: #000000;
+      --sidebar: #0a0b0c;
+      --surface: #0e1012;
+      --hover: #171a1e;
+      --line: #22262b;
+      --ink: #ffffff;
+      --muted: #8a949e;
+      --brand: #00c805;
+      --brand-ink: #000000;
+      --accent: #00c805;
+      --pos: #00c805;
+      --neg: #ff5000;
+      --warn: #f5b400;
+      --radius: 10px;
+      --shadow: none;
+      --c1: #00c805; --c2: #ffffff; --c3: #ff5000; --c4: #38bdf8; --c5: #f5b400; --c6: #8a949e;
+    }
+
+    /* ============================================================
+       CURATED FONT FAMILIES (Instant Switch Across All OSes)
+       ============================================================ */
+    #appShell[data-font="rounded"] {
+      --font-body: "SF Pro Rounded", ui-rounded, "Hiragino Maru Gothic ProN", "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+      --font-display: "SF Pro Rounded", ui-rounded, "Hiragino Maru Gothic ProN", "Nunito", system-ui, sans-serif;
+    }
+    #appShell[data-font="editorial"] {
+      --font-body: "Avenir Next", "Avenir", "Segoe UI", -apple-system, sans-serif;
+      --font-display: "New York", "Iowan Old Style", "Palatino Linotype", Georgia, ui-serif, serif;
+    }
+    #appShell[data-font="grotesk"] {
+      --font-body: "Helvetica Neue", "Avenir Next", "SF Pro Display", Arial, sans-serif;
+      --font-display: "Helvetica Neue", "Avenir Next", "SF Pro Display", Arial, sans-serif;
+    }
+    #appShell[data-font="mono"] {
+      --font-body: "SF Mono", ui-monospace, "Cascadia Code", "Menlo", monospace;
+      --font-display: "SF Mono", ui-monospace, "Cascadia Code", "Menlo", monospace;
+    }
+
+    #appShell {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      transition: background-color 180ms ease, color 160ms ease;
+    }
+
+    .display-font { font-family: var(--font-display); }
+    .num { font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }
+    .muted { color: var(--muted); }
+
+    /* Clean flat surfaces & native hairline rows (NO card-in-card clutter) */
+    .sheet {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+      transition: background-color 140ms ease;
+    }
+    .list-row:last-child { border-bottom: none; }
+
+    .sidebar-link {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 140ms ease;
+      text-align: left;
+    }
+    .sidebar-link:hover { background: var(--hover); color: var(--ink); }
+    .sidebar-link.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .tab-underline {
+      padding: 8px 2px;
+      margin-right: 20px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 140ms ease, border-color 140ms ease;
+    }
+    .tab-underline:hover { color: var(--ink); }
+    .tab-underline.active {
+      color: var(--ink);
+      border-bottom-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: var(--brand-ink);
+      border-radius: 9999px;
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: opacity 140ms ease, transform 140ms ease;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 9999px;
+      font-weight: 600;
+      font-size: 12.5px;
+      padding: 7px 14px;
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+    .btn-ghost:hover { background: var(--hover); }
+
+    .field {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      font-family: var(--font-body);
+      outline: none;
+    }
+    .field:focus { border-color: var(--accent); }
+
+    input[type="range"].clean-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--line);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].clean-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px; height: 18px; border-radius: 9999px;
+      background: var(--accent);
+      border: 2px solid var(--surface);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      cursor: pointer;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .modal-bg { background: rgba(0, 0, 0, 0.52); backdrop-filter: blur(4px); }
+
+    @keyframes fadeQuick { from { opacity: 0; } to { opacity: 1; } }
+    .view-fade { animation: fadeQuick 180ms ease; }
+  </style>
+</head>
+<body class="antialiased">
+  <div id="appShell" data-style="copilot" data-mode="light" data-font="rounded">
+    <div class="flex min-h-screen">
+      <!-- Desktop Clean Left Sidebar (Copilot / Monarch / Robinhood style) -->
+      <aside class="hidden md:flex flex-col justify-between w-[232px] shrink-0 border-r px-3.5 py-5 sticky top-0 h-screen"
+             style="background: var(--sidebar); border-color: var(--line);">
+        <div class="space-y-6">
+          <!-- Minimal Wordmark -->
+          <div class="px-2 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
+              <span class="display-font text-lg font-bold tracking-tight">Luma</span>
+            </div>
+            <span id="sampleTagDesktop" class="hidden text-xs muted">Demo</span>
+          </div>
+
+          <!-- Primary Nav -->
+          <nav id="sidebarNav" class="space-y-1"></nav>
+        </div>
+
+        <!-- Bottom Utilities: Account + Theme + Connect + Backup -->
+        <div class="space-y-1 pt-3 border-t" style="border-color: var(--line);">
+          <button id="btnAuthDesktop" type="button" class="sidebar-link py-2 mb-1">
+            <span id="authAvatarDesktop" class="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-xs font-bold"
+                  style="background: var(--accent); color: #fff;">?</span>
+            <span class="min-w-0 flex-1">
+              <span id="authNameDesktop" class="block text-xs font-semibold truncate">Sign in</span>
+              <span id="authSubDesktop" class="block text-xs muted truncate">Email or Google</span>
+            </span>
+          </button>
+          <button id="btnModeDesktop" type="button" class="sidebar-link text-xs py-2 justify-between">
+            <span class="inline-flex items-center gap-2.5">
+              <span id="modeIconDesktop"></span>
+              <span id="modeLabelDesktop">Light Mode</span>
+            </span>
+            <span class="text-xs muted">Switch</span>
+          </button>
+          <button id="btnConnectDesktop" type="button" class="sidebar-link text-xs py-2">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Connect Banks</span>
+          </button>
+          <button id="btnDataDesktop" type="button" class="sidebar-link text-xs py-2">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Backup & Reset</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Workspace Column -->
+      <div class="flex-1 min-w-0 flex flex-col">
+        <!-- Mobile Minimal Header -->
+        <header class="md:hidden sticky top-0 z-30 border-b px-4 py-3 flex items-center justify-between gap-2"
+                style="background: var(--bg); border-color: var(--line);">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
+            <span class="display-font text-base font-bold">Luma</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnModeMobile" type="button" class="btn-ghost py-1.5 px-2.5 text-xs" title="Toggle Light / Dark">☾</button>
+            <button id="btnAuthMobile" type="button" class="btn-ghost py-1.5 px-2.5 text-xs">Sign in</button>
+            <button id="btnConnectMobile" type="button" class="btn-ghost py-1.5 px-2.5 text-xs">Banks</button>
+            <button id="btnAddMobile" type="button" class="btn-primary py-1.5 px-3 text-xs">+ Add</button>
+          </div>
+        </header>
+
+        <!-- Clean Content Canvas -->
+        <main class="flex-1 w-full max-w-[920px] mx-auto px-4 sm:px-8 pt-6 sm:pt-9 pb-24 md:pb-14">
+          <!-- Desktop Quiet Top Bar (Title + Single Primary Action) -->
+          <div class="hidden md:flex items-center justify-between mb-7">
+            <h1 id="pageTitle" class="display-font text-2xl font-bold tracking-tight">Overview</h1>
+            <button id="btnAddDesktop" type="button" class="btn-primary">+ Add</button>
+          </div>
+
+          <div id="appMain" class="min-w-0"></div>
+        </main>
+
+        <!-- Mobile Native Bottom Tab Bar -->
+        <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-30 border-t px-2 py-1.5 flex items-center justify-around"
+             style="background: var(--surface); border-color: var(--line);"></nav>
+      </div>
+    </div>
+
+    <!-- Clean Modal Sheet -->
+    <div id="modalRoot" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 modal-bg">
+      <div id="modalDialog" class="sheet w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-5 sm:p-6"></div>
+    </div>
+
+    <!-- Minimal Toast -->
+    <div id="toastRoot" class="fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div id="toastText" class="px-4 py-2 rounded-full text-xs font-semibold shadow-md"
+           style="background: var(--ink); color: var(--bg);"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'luma_popular_v4';
+
+      const US_STATES = [
+        { code: 'AL', name: 'Alabama', rate: 4.5 }, { code: 'AK', name: 'Alaska', rate: 0.0 },
+        { code: 'AZ', name: 'Arizona', rate: 2.5 }, { code: 'AR', name: 'Arkansas', rate: 3.9 },
+        { code: 'CA', name: 'California', rate: 7.8, sdi: 1.1 }, { code: 'CO', name: 'Colorado', rate: 4.4 },
+        { code: 'CT', name: 'Connecticut', rate: 5.5 }, { code: 'DE', name: 'Delaware', rate: 5.2 },
+        { code: 'DC', name: 'Washington, D.C.', rate: 7.2 }, { code: 'FL', name: 'Florida', rate: 0.0 },
+        { code: 'GA', name: 'Georgia', rate: 5.39 }, { code: 'HI', name: 'Hawaii', rate: 7.4 },
+        { code: 'ID', name: 'Idaho', rate: 5.7 }, { code: 'IL', name: 'Illinois', rate: 4.95 },
+        { code: 'IN', name: 'Indiana', rate: 3.05 }, { code: 'IA', name: 'Iowa', rate: 3.8 },
+        { code: 'KS', name: 'Kansas', rate: 5.2 }, { code: 'KY', name: 'Kentucky', rate: 4.0 },
+        { code: 'LA', name: 'Louisiana', rate: 3.0 }, { code: 'ME', name: 'Maine', rate: 6.2 },
+        { code: 'MD', name: 'Maryland', rate: 5.75 }, { code: 'MA', name: 'Massachusetts', rate: 5.0 },
+        { code: 'MI', name: 'Michigan', rate: 4.25 }, { code: 'MN', name: 'Minnesota', rate: 6.8 },
+        { code: 'MS', name: 'Mississippi', rate: 4.4 }, { code: 'MO', name: 'Missouri', rate: 4.7 },
+        { code: 'MT', name: 'Montana', rate: 5.4 }, { code: 'NE', name: 'Nebraska', rate: 5.2 },
+        { code: 'NV', name: 'Nevada', rate: 0.0 }, { code: 'NH', name: 'New Hampshire', rate: 0.0 },
+        { code: 'NJ', name: 'New Jersey', rate: 5.8, sdi: 0.5 }, { code: 'NM', name: 'New Mexico', rate: 4.7 },
+        { code: 'NY', name: 'New York', rate: 6.5, sdi: 0.45 }, { code: 'NC', name: 'North Carolina', rate: 4.25 },
+        { code: 'ND', name: 'North Dakota', rate: 1.95 }, { code: 'OH', name: 'Ohio', rate: 3.2 },
+        { code: 'OK', name: 'Oklahoma', rate: 4.5 }, { code: 'OR', name: 'Oregon', rate: 8.2 },
+        { code: 'PA', name: 'Pennsylvania', rate: 3.07 }, { code: 'RI', name: 'Rhode Island', rate: 4.75, sdi: 1.2 },
+        { code: 'SC', name: 'South Carolina', rate: 5.4 }, { code: 'SD', name: 'South Dakota', rate: 0.0 },
+        { code: 'TN', name: 'Tennessee', rate: 0.0 }, { code: 'TX', name: 'Texas', rate: 0.0 },
+        { code: 'UT', name: 'Utah', rate: 4.55 }, { code: 'VT', name: 'Vermont', rate: 6.1 },
+        { code: 'VA', name: 'Virginia', rate: 5.3 }, { code: 'WA', name: 'Washington', rate: 0.0, sdi: 0.58 },
+        { code: 'WV', name: 'West Virginia', rate: 4.8 }, { code: 'WI', name: 'Wisconsin', rate: 5.3 },
+        { code: 'WY', name: 'Wyoming', rate: 0.0 }
+      ];
+
+      const STYLE_DEFAULTS = {
+        copilot: { font: 'rounded', label: 'Copilot' },
+        monarch: { font: 'editorial', label: 'Monarch' },
+        robinhood: { font: 'grotesk', label: 'Robinhood' }
+      };
+
+      const CATEGORIES = [
+        { name: 'Housing', bucket: 'Needs', dot: '--c1' },
+        { name: 'Food & Dining', bucket: 'Needs', dot: '--c2' },
+        { name: 'Utilities & Bills', bucket: 'Needs', dot: '--c3' },
+        { name: 'Transportation', bucket: 'Needs', dot: '--c4' },
+        { name: 'Health & Wellness', bucket: 'Needs', dot: '--c5' },
+        { name: 'Shopping', bucket: 'Wants', dot: '--c6' },
+        { name: 'Entertainment', bucket: 'Wants', dot: '--c4' },
+        { name: 'Subscriptions', bucket: 'Wants', dot: '--c3' },
+        { name: 'Savings & Investing', bucket: 'Savings', dot: '--pos' },
+        { name: 'Debt Payment', bucket: 'Savings', dot: '--warn' },
+        { name: 'Other', bucket: 'Wants', dot: '--muted' }
+      ];
+
+      const BROKERAGES = ['Vanguard', 'Morgan Stanley', 'Fidelity', 'Charles Schwab', 'Robinhood', 'E*TRADE', 'Other'];
+      const INSTITUTIONS = [
+        { name: 'Morgan Stanley', kind: 'Brokerage' },
+        { name: 'Vanguard', kind: 'Brokerage' },
+        { name: 'Chase', kind: 'Bank & Cards' },
+        { name: 'Fidelity', kind: 'Brokerage' },
+        { name: 'Bank of America', kind: 'Bank & Cards' },
+        { name: 'American Express', kind: 'Credit Cards' }
+      ];
+
+      const TABS = [
+        { id: 'home', label: 'Home', title: 'Overview', icon: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/>' },
+        { id: 'pay', label: 'Pay', title: 'Pay & Bonuses', icon: '<rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/>' },
+        { id: 'spending', label: 'Spending', title: 'Spending & Bills', icon: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/>' },
+        { id: 'plan', label: 'Plan', title: 'Goals & Debt', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>' },
+        { id: 'wealth', label: 'Investing', title: 'Stocks & Net Worth', icon: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>' }
+      ];
+
+      const getCurrentMonthKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+      const dateOffset = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
+
+      function createSampleState() {
+        const cm = getCurrentMonthKey();
+        const mk = (day) => {
+          const t = new Date();
+          const max = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+          return `${cm}-${String(Math.max(1, Math.min(day, Math.min(t.getDate(), max)))).padStart(2, '0')}`;
+        };
+        return {
+          isSample: true,
+          uiStyle: 'copilot',
+          uiMode: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+          uiFont: 'rounded',
+          sparkRange: '6M',
+          currency: '$',
+          splitRule: { needs: 50, wants: 30, savings: 20 },
+          debtStrategy: 'avalanche',
+          debtExtraMonthly: 250,
+          nwHorizonYears: 15,
+          nwMonthlyInvest: 750,
+          nwReturnRate: 7.5,
+          nwInflationAdj: true,
+          payProfile: {
+            stateCode: 'CA',
+            filingStatus: 'single',
+            payFrequency: 'biweekly',
+            grossPerPaycheck: 3850,
+            nextPayDate: dateOffset(6),
+            customItems: [
+              { id: 'cp-1', name: '401(k) Traditional', kind: 'pretax', mode: 'percent', value: 6 },
+              { id: 'cp-2', name: 'Health + Dental Insurance', kind: 'pretax', mode: 'fixed', value: 115 },
+              { id: 'cp-3', name: 'HSA Contribution', kind: 'pretax', mode: 'fixed', value: 75 },
+              { id: 'cp-4', name: 'Remote Work Stipend', kind: 'addition_nontax', mode: 'fixed', value: 65 },
+              { id: 'cp-5', name: 'ESPP Stock Purchase', kind: 'posttax', mode: 'percent', value: 3 }
+            ],
+            bonuses: [
+              { id: 'bon-1', name: 'Year-End Performance Bonus', grossAmount: 6500, payDate: dateOffset(19), recurrence: 'annual', taxMode: 'supplemental', customTaxRate: 30 },
+              { id: 'bon-2', name: 'Q1 Project Milestone Bonus', grossAmount: 2200, payDate: dateOffset(96), recurrence: 'quarterly', taxMode: 'supplemental', customTaxRate: 30 }
+            ],
+            stubs: [
+              { id: 'st-1', filename: 'paystub_nov_01.pdf', payDate: dateOffset(-28), gross: 3850, net: 2498.40, fedTax: 518.20, stateTax: 274.50, fica: 294.52, deductions: 329.38 },
+              { id: 'st-2', filename: 'paystub_nov_15.pdf', payDate: dateOffset(-14), gross: 3915, net: 2539.10, fedTax: 527.10, stateTax: 280.10, fica: 299.50, deductions: 334.20 }
+            ]
+          },
+          extraIncomes: [
+            { id: 'inc-2', name: 'Freelance Design', amount: 550, frequency: 'monthly' },
+            { id: 'inc-3', name: 'HYSA & Dividends', amount: 115, frequency: 'monthly' }
+          ],
+          transactions: [
+            { id: 'tx-1', title: 'Apartment Rent', amount: 1850, type: 'expense', category: 'Housing', bucket: 'Needs', date: mk(1) },
+            { id: 'tx-2', title: "Trader Joe's", amount: 164.40, type: 'expense', category: 'Food & Dining', bucket: 'Needs', date: mk(3) },
+            { id: 'tx-3', title: 'Electric & Fiber', amount: 142.00, type: 'expense', category: 'Utilities & Bills', bucket: 'Needs', date: mk(5) },
+            { id: 'tx-4', title: 'Whole Foods Market', amount: 118.60, type: 'expense', category: 'Food & Dining', bucket: 'Needs', date: mk(8) },
+            { id: 'tx-5', title: 'Fuel & Transit', amount: 135.00, type: 'expense', category: 'Transportation', bucket: 'Needs', date: mk(9) },
+            { id: 'tx-6', title: 'Sushi Dinner', amount: 92.50, type: 'expense', category: 'Food & Dining', bucket: 'Wants', date: mk(11) },
+            { id: 'tx-7', title: 'Equinox / Gym', amount: 58.00, type: 'expense', category: 'Health & Wellness', bucket: 'Needs', date: mk(12) },
+            { id: 'tx-8', title: 'Apple One & Spotify', amount: 46.97, type: 'expense', category: 'Subscriptions', bucket: 'Wants', date: mk(14) },
+            { id: 'tx-9', title: 'Nike Running Shoes', amount: 148.00, type: 'expense', category: 'Shopping', bucket: 'Wants', date: mk(16) },
+            { id: 'tx-10', title: 'Concert Tickets', amount: 115.00, type: 'expense', category: 'Entertainment', bucket: 'Wants', date: mk(18) }
+          ],
+          budgets: { 'Housing': 1900, 'Food & Dining': 600, 'Utilities & Bills': 220, 'Transportation': 260, 'Health & Wellness': 120, 'Shopping': 250, 'Entertainment': 180, 'Subscriptions': 110 },
+          recurring: [
+            { id: 'rec-1', name: 'Apartment Rent', amount: 1850, frequency: 'monthly', dueDay: 1, category: 'Housing', isSubscription: false, paidThisMonth: true },
+            { id: 'rec-2', name: 'Fiber Internet', amount: 70, frequency: 'monthly', dueDay: 5, category: 'Utilities & Bills', isSubscription: false, paidThisMonth: true },
+            { id: 'rec-3', name: 'Auto Insurance', amount: 138, frequency: 'monthly', dueDay: 24, category: 'Transportation', isSubscription: false, paidThisMonth: false },
+            { id: 'rec-4', name: 'Apple One Family', amount: 25.95, frequency: 'monthly', dueDay: 14, category: 'Subscriptions', isSubscription: true, subGroup: 'Cloud & Media', usage: 'Daily', verdict: 'need', paidThisMonth: true },
+            { id: 'rec-5', name: 'Spotify Duo', amount: 16.99, frequency: 'monthly', dueDay: 18, category: 'Subscriptions', isSubscription: true, subGroup: 'Music & Audio', usage: 'Daily', verdict: 'need', paidThisMonth: true },
+            { id: 'rec-6', name: 'Streaming TV+', amount: 22.99, frequency: 'monthly', dueDay: 27, category: 'Subscriptions', isSubscription: true, subGroup: 'Streaming', usage: 'Rarely', verdict: 'cut', paidThisMonth: false },
+            { id: 'rec-7', name: 'Max / HBO Plan', amount: 16.99, frequency: 'monthly', dueDay: 21, category: 'Subscriptions', isSubscription: true, subGroup: 'Streaming', usage: 'Unused', verdict: 'cut', paidThisMonth: false },
+            { id: 'rec-8', name: 'AI Pro Workspace', amount: 20.00, frequency: 'monthly', dueDay: 28, category: 'Subscriptions', isSubscription: true, subGroup: 'Productivity', usage: 'Daily', verdict: 'need', paidThisMonth: false },
+            { id: 'rec-9', name: 'Prime Membership', amount: 139, frequency: 'yearly', dueDay: 12, category: 'Subscriptions', isSubscription: true, subGroup: 'Shopping', usage: 'Weekly', verdict: 'maybe', paidThisMonth: false }
+          ],
+          goals: [
+            { id: 'goal-1', name: 'Emergency Fund (6 mo)', targetAmount: 18000, currentAmount: 11200, monthlyContribution: 450, apy: 4.3, whatIfBoost: 0 },
+            { id: 'goal-2', name: 'Japan Autumn Trip', targetAmount: 5200, currentAmount: 2450, monthlyContribution: 220, apy: 4.0, whatIfBoost: 0 },
+            { id: 'goal-3', name: 'Home Down Payment', targetAmount: 45000, currentAmount: 14800, monthlyContribution: 600, apy: 6.5, whatIfBoost: 0 }
+          ],
+          debts: [
+            { id: 'debt-1', name: 'Chase Sapphire Card', balance: 4200, apr: 22.9, minPayment: 125 },
+            { id: 'debt-2', name: 'Auto Loan', balance: 11850, apr: 6.4, minPayment: 315 },
+            { id: 'debt-3', name: 'Federal Student Loan', balance: 14600, apr: 4.9, minPayment: 190 }
+          ],
+          assets: [
+            { id: 'ast-1', name: 'Chase Checking', value: 3850, type: 'Cash' },
+            { id: 'ast-2', name: 'High-Yield Savings', value: 13650, type: 'Cash' },
+            { id: 'ast-3', name: 'Employer 401(k)', value: 24500, type: 'Retirement' }
+          ],
+          holdings: [
+            { id: 'h-1', ticker: 'VOO', name: 'Vanguard S&P 500 ETF', brokerage: 'Vanguard', shares: 24, avgCost: 448.50, price: 542.80, dayChangePct: 0.64, divYield: 1.32 },
+            { id: 'h-2', ticker: 'VTI', name: 'Vanguard Total Stock', brokerage: 'Vanguard', shares: 38, avgCost: 235.10, price: 294.40, dayChangePct: 0.52, divYield: 1.36 },
+            { id: 'h-3', ticker: 'AAPL', name: 'Apple Inc.', brokerage: 'Morgan Stanley', shares: 22, avgCost: 182.40, price: 234.60, dayChangePct: 1.12, divYield: 0.44 },
+            { id: 'h-4', ticker: 'MSFT', name: 'Microsoft Corp.', brokerage: 'Morgan Stanley', shares: 11, avgCost: 374.00, price: 428.90, dayChangePct: 0.85, divYield: 0.72 },
+            { id: 'h-5', ticker: 'NVDA', name: 'NVIDIA Corp.', brokerage: 'Morgan Stanley', shares: 35, avgCost: 92.30, price: 138.20, dayChangePct: 1.94, divYield: 0.03 }
+          ],
+          connections: [
+            { id: 'c-1', institution: 'Vanguard', provider: 'Preview', accounts: ['Roth IRA ••4102', 'Brokerage ••8831'] },
+            { id: 'c-2', institution: 'Morgan Stanley', provider: 'Preview', accounts: ['Individual ••7719'] },
+            { id: 'c-3', institution: 'Chase', provider: 'Preview', accounts: ['Checking ••2094', 'Sapphire ••9912'] }
+          ]
+        };
+      }
+
+      function createEmptyState() {
+        return {
+          isSample: false,
+          uiStyle: 'copilot',
+          uiMode: state?.uiMode || 'light',
+          uiFont: 'rounded',
+          sparkRange: '6M',
+          currency: '$',
+          splitRule: { needs: 50, wants: 30, savings: 20 },
+          debtStrategy: 'avalanche',
+          debtExtraMonthly: 100,
+          nwHorizonYears: 15,
+          nwMonthlyInvest: 500,
+          nwReturnRate: 7.0,
+          nwInflationAdj: true,
+          payProfile: { stateCode: 'CA', filingStatus: 'single', payFrequency: 'biweekly', grossPerPaycheck: 0, nextPayDate: dateOffset(7), customItems: [], bonuses: [], stubs: [] },
+          extraIncomes: [], transactions: [],
+          budgets: { 'Housing': 1500, 'Food & Dining': 500, 'Utilities & Bills': 200, 'Transportation': 200, 'Health & Wellness': 100, 'Shopping': 200, 'Entertainment': 150, 'Subscriptions': 75 },
+          recurring: [], goals: [], debts: [], assets: [], holdings: [], connections: []
+        };
+      }
+
+      const ACCOUNTS_KEY = 'luma_local_accounts_v1';
+      const SESSION_KEY = 'luma_local_session_v1';
+
+      let backendInfo = { connected: false, plaidConfigured: false, googleClientId: null };
+      let currentUser = loadLocalSession();
+      let authModalTab = 'signin';
+      let state = loadState();
+      let activeTab = 'home';
+      let subTabs = { pay: 'bonuses', spending: 'subs', plan: 'goals', wealth: 'stocks' };
+      let txSearch = '';
+      let stockBrokerFilter = 'All';
+      let affordPrice = 350;
+
+      function userStorageKey() {
+        return currentUser?.email ? `${STORAGE_KEY}__${currentUser.email.toLowerCase()}` : STORAGE_KEY;
+      }
+
+      function loadLocalSession() {
+        try { const r = localStorage.getItem(SESSION_KEY); return r ? JSON.parse(r) : null; } catch { return null; }
+      }
+      function saveLocalSession(u) {
+        currentUser = u;
+        try { if (u) localStorage.setItem(SESSION_KEY, JSON.stringify(u)); else localStorage.removeItem(SESSION_KEY); } catch {}
+      }
+      function readLocalAccounts() {
+        try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]'); } catch { return []; }
+      }
+      function writeLocalAccounts(list) {
+        try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch {}
+      }
+      async function hashSecretLocal(email, pass) {
+        const raw = `${email.toLowerCase()}::${pass}::luma`;
+        if (window.crypto?.subtle) {
+          const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+          return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        }
+        return btoa(raw);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(userStorageKey());
+          if (!raw) return createSampleState();
+          const p = JSON.parse(raw);
+          const b = createSampleState();
+          return { ...b, ...p, payProfile: { ...b.payProfile, ...(p.payProfile || {}) } };
+        } catch { return createSampleState(); }
+      }
+
+      let syncT = null;
+      function saveState() {
+        try { localStorage.setItem(userStorageKey(), JSON.stringify(state)); } catch {}
+        if (backendInfo.connected) {
+          clearTimeout(syncT);
+          syncT = setTimeout(() => { fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) }).catch(() => {}); }, 450);
+        }
+      }
+
+      async function probeBackend() {
+        if (window.location.protocol === 'file:' || window.location.protocol === 'about:') return;
+        try {
+          const r = await fetch('/api/health');
+          if (!r.ok) return;
+          const info = await r.json();
+          if (info?.ok) {
+            backendInfo = { connected: true, plaidConfigured: !!info.plaidConfigured, googleClientId: info.googleClientId || null };
+            if (info.user) saveLocalSession(info.user);
+            const sr = await fetch('/api/state');
+            if (sr.ok) {
+              const sd = await sr.json();
+              if (sd?.hasData && sd.state) state = { ...createEmptyState(), ...sd.state, payProfile: { ...createEmptyState().payProfile, ...(sd.state.payProfile || {}) } };
+            }
+            render();
+          }
+        } catch {}
+      }
+
+      // Utilities
+      const uid = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const fmtMoney = (n, d = 0) => { const v = Number(n) || 0; return `${v < 0 ? '-' : ''}${state.currency}${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })}`; };
+      const fmtCompact = (n) => { const v = Number(n) || 0, a = Math.abs(v), sg = v < 0 ? '-' : ''; if (a >= 1e6) return `${sg}${state.currency}${(a / 1e6).toFixed(2)}M`; if (a >= 1e4) return `${sg}${state.currency}${(a / 1e3).toFixed(1)}k`; return fmtMoney(v, 0); };
+      const addMonthsLabel = (m) => { if (!isFinite(m)) return 'No date'; if (m <= 0) return 'Done'; const d = new Date(); d.setMonth(d.getMonth() + Math.ceil(m)); return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' }); };
+      const fmtDur = (m) => { if (!isFinite(m)) return 'Never'; if (m <= 0) return 'Done'; const y = Math.floor(m / 12), mo = m % 12; return y === 0 ? `${mo} mo` : mo === 0 ? `${y} yr` : `${y}y ${mo}m`; };
+      const daysUntil = (ds) => { if (!ds) return null; const t = new Date(`${ds}T12:00:00`), now = new Date(); now.setHours(12, 0, 0, 0); return Math.round((t - now) / 86400000); };
+      const fmtDate = (ds) => { if (!ds) return '—'; const d = new Date(`${ds}T12:00:00`); return isNaN(d) ? ds : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+      const getCat = (n) => CATEGORIES.find((c) => c.name === n) || CATEGORIES[CATEGORIES.length - 1];
+      const ppy = (f) => ({ weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12, yearly: 1 }[f] || 26);
+      const normMo = (a, f) => { const v = Number(a) || 0; return f === 'weekly' ? (v * 52) / 12 : f === 'biweekly' ? (v * 26) / 12 : f === 'semimonthly' ? v * 2 : f === 'yearly' ? v / 12 : v; };
+
+      // ============================================================
+      // ADAPTIVE US STATE PAYCHECK & BONUS ENGINE
+      // ============================================================
+
+      function fedRate(annualTaxable, filing) {
+        const std = filing === 'married' ? 30000 : filing === 'hoh' ? 22500 : 15000;
+        const tx = Math.max(0, annualTaxable - std);
+        if (tx <= 0) return 0;
+        const m = filing === 'married' ? 2 : 1;
+        let prev = 0, tax = 0;
+        for (const [cap, r] of [[11925 * m, 0.10], [48475 * m, 0.12], [103350 * m, 0.22], [197300 * m, 0.24], [250525 * m, 0.32], [626350 * m, 0.35], [Infinity, 0.37]]) {
+          if (tx <= prev) break;
+          tax += (Math.min(tx, cap) - prev) * r;
+          prev = cap;
+        }
+        return annualTaxable > 0 ? tax / annualTaxable : 0;
+      }
+
+      function computePay() {
+        const pp = state.payProfile || createEmptyState().payProfile;
+        const stInfo = US_STATES.find((s) => s.code === pp.stateCode) || US_STATES.find((s) => s.code === 'CA');
+        const periods = ppy(pp.payFrequency);
+        const baseGross = Math.max(0, Number(pp.grossPerPaycheck) || 0);
+        const items = pp.customItems || [];
+        const valOf = (it) => it.mode === 'percent' ? baseGross * ((Number(it.value) || 0) / 100) : (Number(it.value) || 0);
+
+        const addTax = items.filter((i) => i.kind === 'addition_tax').reduce((s, i) => s + valOf(i), 0);
+        const addNonTax = items.filter((i) => i.kind === 'addition_nontax').reduce((s, i) => s + valOf(i), 0);
+        const preTax = items.filter((i) => i.kind === 'pretax').reduce((s, i) => s + valOf(i), 0);
+        const postTax = items.filter((i) => i.kind === 'posttax').reduce((s, i) => s + valOf(i), 0);
+
+        const grossPay = baseGross + addTax;
+        const taxable = Math.max(0, grossPay - preTax);
+        const fR = fedRate(taxable * periods, pp.filingStatus);
+        const sR = (stInfo.rate + (stInfo.sdi || 0)) / 100;
+        const ficaR = 0.0765;
+        const baseTotalR = fR + sR + ficaR;
+
+        const stubs = (pp.stubs || []).filter((s) => Number(s.gross) > 0 && Number(s.net) >= 0);
+        let obsR = null, calW = 0;
+        if (stubs.length) {
+          obsR = stubs.reduce((acc, s) => {
+            const ex = (Number(s.fedTax) || 0) + (Number(s.stateTax) || 0) + (Number(s.fica) || 0);
+            const r = ex > 0 ? ex / s.gross : Math.max(0, (s.gross - s.net - (Number(s.deductions) || 0)) / s.gross);
+            return acc + Math.min(0.55, Math.max(0.02, r));
+          }, 0) / stubs.length;
+          calW = Math.min(0.85, stubs.length * 0.28);
+        }
+
+        const effR = obsR !== null ? baseTotalR * (1 - calW) + obsR * calW : baseTotalR;
+        const denom = Math.max(0.001, baseTotalR);
+        const fedTax = taxable * effR * (fR / denom);
+        const stateTax = taxable * effR * (sR / denom);
+        const ficaTax = taxable * effR * (ficaR / denom);
+        const netPay = Math.max(0, grossPay - preTax - (fedTax + stateTax + ficaTax) - postTax + addNonTax);
+        const monthlyNet = (netPay * periods) / 12;
+
+        const delta = obsR !== null ? (obsR - baseTotalR) * calW * 0.5 : 0;
+        const bonusDefR = Math.min(0.52, Math.max(0.12, 0.22 + sR + 0.0765 + delta));
+        const bonuses = (pp.bonuses || []).map((b) => {
+          const r = b.taxMode === 'custom' ? Math.min(0.6, Math.max(0, (Number(b.customTaxRate) || 25) / 100)) : bonusDefR;
+          const g = Math.max(0, Number(b.grossAmount) || 0);
+          return { ...b, effRate: r * 100, estTax: g * r, estNet: g * (1 - r), daysAway: daysUntil(b.payDate) };
+        }).sort((a, b) => (a.payDate || '').localeCompare(b.payDate || ''));
+
+        const annualBonusNet = bonuses.reduce((s, b) => s + b.estNet * (b.recurrence === 'quarterly' ? 4 : 1), 0);
+        return {
+          stInfo, periods, baseGross, addTax, addNonTax, preTax, postTax, grossPay,
+          fedTax, stateTax, ficaTax, netPay, monthlyNet,
+          annualNetWithBonuses: netPay * periods + annualBonusNet,
+          baseTotalPct: baseTotalR * 100, obsPct: obsR !== null ? obsR * 100 : null, effPct: effR * 100,
+          calWeightPct: Math.round(calW * 100), stubCount: stubs.length, bonusDefPct: bonusDefR * 100, bonuses
+        };
+      }
+
+      function computeSummary() {
+        const pay = computePay();
+        const cm = getCurrentMonthKey();
+        const extraMo = (state.extraIncomes || []).reduce((s, i) => s + normMo(i.amount, i.frequency), 0);
+        const txInc = (state.transactions || []).filter((t) => t.type === 'income' && t.date.startsWith(cm)).reduce((s, t) => s + t.amount, 0);
+        const monthlyIncome = pay.monthlyNet + extraMo + txInc;
+
+        const monthExp = (state.transactions || []).filter((t) => t.type === 'expense' && t.date.startsWith(cm));
+        const spent = monthExp.filter((t) => t.category !== 'Savings & Investing' && t.category !== 'Debt Payment').reduce((s, t) => s + t.amount, 0);
+        const needs = monthExp.filter((t) => (t.bucket || getCat(t.category).bucket) === 'Needs').reduce((s, t) => s + t.amount, 0);
+        const wants = monthExp.filter((t) => (t.bucket || getCat(t.category).bucket) === 'Wants').reduce((s, t) => s + t.amount, 0);
+
+        const subsMo = (state.recurring || []).filter((r) => r.isSubscription).reduce((s, r) => s + normMo(r.amount, r.frequency), 0);
+        const unpaidBills = (state.recurring || []).filter((r) => !r.paidThisMonth && r.frequency === 'monthly').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+        const holdings = state.holdings || [];
+        const portVal = holdings.reduce((s, h) => s + h.shares * h.price, 0);
+        const portCost = holdings.reduce((s, h) => s + h.shares * h.avgCost, 0);
+        const portGain = portVal - portCost;
+        const portGainPct = portCost > 0 ? (portGain / portCost) * 100 : 0;
+        const portDay = holdings.reduce((s, h) => s + (h.shares * h.price) * ((Number(h.dayChangePct) || 0) / 100), 0);
+        const annDiv = holdings.reduce((s, h) => s + (h.shares * h.price) * ((Number(h.divYield) || 0) / 100), 0);
+
+        const totalAssets = (state.assets || []).reduce((s, a) => s + (Number(a.value) || 0), 0) + portVal;
+        const liquidCash = (state.assets || []).filter((a) => a.type === 'Cash').reduce((s, a) => s + (Number(a.value) || 0), 0);
+        const totalDebt = (state.debts || []).reduce((s, d) => s + (Number(d.balance) || 0), 0);
+        const minDebt = (state.debts || []).reduce((s, d) => s + (Number(d.minPayment) || 0), 0);
+        const netWorth = totalAssets - totalDebt;
+        const surplus = monthlyIncome - spent;
+
+        const now = new Date();
+        const daysLeft = Math.max(1, new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1);
+        const budgetCap = Object.values(state.budgets || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+        const remBudget = Math.max(0, budgetCap - spent - unpaidBills);
+        const safeDaily = remBudget / daysLeft;
+        const catSpend = {};
+        monthExp.forEach((t) => { catSpend[t.category] = (catSpend[t.category] || 0) + t.amount; });
+        const essentialMo = Math.max(1, (state.budgets?.['Housing'] || 0) + (state.budgets?.['Food & Dining'] || 0) + (state.budgets?.['Utilities & Bills'] || 0) + minDebt);
+        const weightedApr = totalDebt > 0 ? (state.debts || []).reduce((s, d) => s + d.balance * d.apr, 0) / totalDebt : 0;
+
+        return { pay, monthlyIncome, extraMo, spent, needs, wants, surplus, subsMo, unpaidBills, portVal, portGain, portGainPct, portDay, annDiv, totalAssets, liquidCash, totalDebt, minDebt, netWorth, budgetCap, remBudget, safeDaily, daysLeft, catSpend, essentialMo, weightedApr };
+      }
+
+      function projectGoal(g, boost = 0) {
+        const tgt = Math.max(0, Number(g.targetAmount) || 0);
+        let b = Math.max(0, Number(g.currentAmount) || 0);
+        const c = Math.max(0, (Number(g.monthlyContribution) || 0) + (Number(boost) || 0));
+        const r = Math.max(0, Number(g.apy) || 0) / 100 / 12;
+        if (b >= tgt) return { months: 0, intr: 0, pct: 100 };
+        if (c <= 0 && r <= 0) return { months: Infinity, intr: 0, pct: tgt > 0 ? Math.min(100, (b / tgt) * 100) : 0 };
+        let m = 0, intr = 0;
+        while (b < tgt && m < 600) { const x = b * r; b += x + c; intr += x; m++; }
+        return { months: b >= tgt ? m : Infinity, intr, pct: tgt > 0 ? Math.min(100, ((Number(g.currentAmount) || 0) / tgt) * 100) : 0 };
+      }
+
+      function simDebt(debts, strat = 'avalanche', extra = 0) {
+        const act = (debts || []).filter((d) => Number(d.balance) > 0.01);
+        if (!act.length) return { months: 0, interest: 0, series: [{ month: 0, balance: 0 }] };
+        const items = act.map((d) => ({ balance: Number(d.balance), apr: Number(d.apr) || 0, min: Math.max(1, Number(d.minPayment) || 0) }));
+        const bud = strat === 'minimums' ? null : items.reduce((s, d) => s + d.min, 0) + Math.max(0, Number(extra) || 0);
+        const series = [{ month: 0, balance: items.reduce((s, d) => s + d.balance, 0) }];
+        let m = 0, interest = 0;
+        while (m < 480) {
+          const rem = items.filter((d) => d.balance > 0.01);
+          if (!rem.length) break;
+          m++;
+          rem.forEach((d) => { const i = d.balance * (d.apr / 100 / 12); d.balance += i; interest += i; });
+          let sp = 0;
+          rem.forEach((d) => { const p = Math.min(d.balance, d.min); d.balance -= p; sp += p; });
+          if (bud !== null) {
+            let left = Math.max(0, bud - sp);
+            while (left > 0.01) {
+              const c = items.filter((d) => d.balance > 0.01);
+              if (!c.length) break;
+              c.sort(strat === 'avalanche' ? (a, b) => b.apr - a.apr : (a, b) => a.balance - b.balance);
+              const p = Math.min(c[0].balance, left); c[0].balance -= p; left -= p;
+            }
+          }
+          series.push({ month: m, balance: items.reduce((s, d) => s + d.balance, 0) });
+        }
+        return { months: items.reduce((s, d) => s + d.balance, 0) > 1 ? Infinity : m, interest, series };
+      }
+
+      function projNW() {
+        const yrs = Math.max(1, Math.min(35, Number(state.nwHorizonYears) || 15));
+        const mo = Math.max(0, Number(state.nwMonthlyInvest) || 0);
+        const r = (state.nwInflationAdj ? Math.max(0, (Number(state.nwReturnRate) || 7) - 2.5) : (Number(state.nwReturnRate) || 7)) / 100 / 12;
+        const dSim = simDebt(state.debts, state.debtStrategy, state.debtExtraMonthly);
+        const hVal = (state.holdings || []).reduce((s, h) => s + h.shares * h.price, 0);
+        let a = (state.assets || []).reduce((s, x) => s + (Number(x.value) || 0), 0) + hVal;
+        let c = a;
+        const pts = [{ year: 0, netWorth: a - (state.debts || []).reduce((s, d) => s + d.balance, 0), contrib: c }];
+        for (let y = 1; y <= yrs; y++) {
+          for (let m = 0; m < 12; m++) { a = a * (1 + r) + mo; c += mo; }
+          const d = dSim.series[Math.min(y * 12, dSim.series.length - 1)]?.balance || 0;
+          pts.push({ year: y, netWorth: a - d, contrib: c });
+        }
+        return { pts, end: pts[pts.length - 1] };
+      }
+
+      // Clean Robinhood / Copilot Style Interactive Sparkline
+      function renderSparklineSVG(endVal, range) {
+        const steps = range === '1M' ? 14 : range === '6M' ? 18 : range === '1Y' ? 22 : 26;
+        const growth = range === '1M' ? 0.032 : range === '6M' ? 0.115 : range === '1Y' ? 0.21 : 0.42;
+        const start = endVal / (1 + growth);
+        const vals = Array.from({ length: steps }, (_, i) => {
+          const t = i / (steps - 1);
+          const wave = Math.sin(i * 1.45) * (endVal * 0.012) + Math.cos(i * 0.8) * (endVal * 0.008);
+          return i === steps - 1 ? endVal : Math.max(0, start + (endVal - start) * t + wave);
+        });
+        const min = Math.min(...vals), max = Math.max(...vals), span = Math.max(1, max - min);
+        const W = 640, H = 132, pad = 10;
+        const d = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${((i / (steps - 1)) * W).toFixed(1)},${(pad + (1 - (v - min) / span) * (H - pad * 2)).toFixed(1)}`).join(' ');
+        const delta = endVal - start;
+        const pct = start > 0 ? (delta / start) * 100 : 0;
+        const up = delta >= 0;
+        return {
+          delta, pct, up,
+          svg: `
+            <svg viewBox="0 0 ${W} ${H}" class="w-full h-[126px] sm:h-[144px]" preserveAspectRatio="none">
+              <defs><linearGradient id="spGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${up ? 'var(--pos)' : 'var(--neg)'}" stop-opacity="0.16"/><stop offset="100%" stop-color="${up ? 'var(--pos)' : 'var(--neg)'}" stop-opacity="0"/></linearGradient></defs>
+              <path d="${d} L${W},${H} L0,${H} Z" fill="url(#spGrad)"/>
+              <path d="${d}" fill="none" stroke="${up ? 'var(--pos)' : 'var(--neg)'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          `
+        };
+      }
+
+      function renderLineChartSVG(seriesA, seriesB, maxX, yMax, colA, colB, xFmt) {
+        const W = 620, H = 190, pL = 54, pR = 12, pT = 14, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+        const xOf = (x) => pL + (Math.min(x, maxX) / Math.max(1, maxX)) * pw;
+        const yOf = (y) => pT + (1 - Math.max(0, y) / Math.max(1, yMax)) * ph;
+        const mk = (arr) => arr.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.x).toFixed(1)},${yOf(p.y).toFixed(1)}`).join(' ');
+        return `
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">
+            ${[0, 0.5, 1].map((t) => `<line x1="${pL}" y1="${pT + (1 - t) * ph}" x2="${W - pR}" y2="${pT + (1 - t) * ph}" stroke="var(--line)"/><text x="${pL - 8}" y="${pT + (1 - t) * ph + 4}" text-anchor="end" fill="var(--muted)" font-size="12" class="num">${fmtCompact(yMax * t)}</text>`).join('')}
+            ${[0, 0.5, 1].map((t) => `<text x="${xOf(maxX * t)}" y="${H - 6}" text-anchor="middle" fill="var(--muted)" font-size="12">${xFmt(Math.round(maxX * t))}</text>`).join('')}
+            <path d="${mk(seriesB)}" fill="none" stroke="${colB}" stroke-width="1.8" stroke-dasharray="4 4"/>
+            <path d="${mk(seriesA)}" fill="none" stroke="${colA}" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        `;
+      }
+
+      // ============================================================
+      // CLEAN, HUMAN-DESIGNED VIEWS (Zero Card Soup!)
+      // ============================================================
+
+      function renderHome(s) {
+        const spark = renderSparklineSVG(Math.max(100, s.netWorth), state.sparkRange || '6M');
+        const nextBonus = s.pay.bonuses.find((b) => b.daysAway !== null && b.daysAway >= 0);
+        const nextBill = (state.recurring || []).filter((r) => !r.paidThisMonth).sort((a, b) => a.dueDay - b.dueDay)[0];
+        const nextPayD = daysUntil(state.payProfile.nextPayDate);
+        const price = Math.max(0, Number(affordPrice) || 0);
+        const free = Math.max(0, s.surplus - s.unpaidBills);
+        const okAfford = price <= free && (s.liquidCash - price) / s.essentialMo >= 3;
+
+        return `
+          <div class="view-fade space-y-9">
+            <!-- Hero Balance + Interactive Sparkline (Robinhood / Copilot feel) -->
+            <section class="space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                <div>
+                  <div class="text-xs font-medium muted">Net Worth</div>
+                  <div class="display-font text-4xl sm:text-[44px] font-bold num leading-tight mt-0.5">${fmtMoney(s.netWorth)}</div>
+                  <div class="text-sm font-semibold num mt-1" style="color: ${spark.up ? 'var(--pos)' : 'var(--neg)'};">
+                    ${spark.up ? '+' : ''}${fmtMoney(spark.delta)} (${spark.pct.toFixed(1)}%) <span class="font-normal muted">past ${state.sparkRange}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1">
+                  ${['1M', '6M', '1Y', 'ALL'].map((r) => `
+                    <button type="button" data-range="${r}" class="px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer"
+                            style="${state.sparkRange === r ? 'color: var(--accent); background: var(--hover);' : 'color: var(--muted);'}">${r}</button>
+                  `).join('')}
+                </div>
+              </div>
+              ${spark.svg}
+
+              <!-- Clean 4-Metric Strip (No nested boxes!) -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t" style="border-color: var(--line);">
+                <div>
+                  <div class="text-xs muted">Safe Daily Spend</div>
+                  <div class="text-lg font-bold num mt-0.5">${fmtMoney(s.safeDaily)}/day</div>
+                </div>
+                <div>
+                  <div class="text-xs muted">Monthly Net Pay</div>
+                  <div class="text-lg font-bold num mt-0.5" style="color: var(--pos);">${fmtMoney(s.monthlyIncome)}</div>
+                </div>
+                <div>
+                  <div class="text-xs muted">Spent This Month</div>
+                  <div class="text-lg font-bold num mt-0.5">${fmtMoney(s.spent)}</div>
+                </div>
+                <div>
+                  <div class="text-xs muted">Stocks & ETFs</div>
+                  <div class="text-lg font-bold num mt-0.5">${fmtCompact(s.portVal)}</div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Two-Column Clean Native Lists -->
+            <section class="grid grid-cols-1 lg:grid-cols-12 gap-7">
+              <!-- Left: Upcoming Cashflow & Advisor Check -->
+              <div class="lg:col-span-7 space-y-6">
+                <div class="sheet p-5">
+                  <div class="flex items-center justify-between mb-1">
+                    <h2 class="display-font text-base font-bold">Coming Up</h2>
+                    <button type="button" data-jump="pay" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">Manage Pay</button>
+                  </div>
+                  <div class="list-row">
+                    <div>
+                      <div class="text-sm font-semibold">Next Paycheck (${s.pay.stInfo.code})</div>
+                      <div class="text-xs muted">${s.pay.stubCount ? `Calibrated from ${s.pay.stubCount} pay stub(s)` : `${s.pay.stInfo.name} estimate`} · ${nextPayD !== null ? (nextPayD <= 0 ? 'Today' : `In ${nextPayD} days`) : ''}</div>
+                    </div>
+                    <div class="text-sm font-bold num" style="color: var(--pos);">+${fmtMoney(s.pay.netPay, 2)}</div>
+                  </div>
+                  ${nextBonus ? `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-semibold">${esc(nextBonus.name)}</div>
+                        <div class="text-xs muted">${fmtDate(nextBonus.payDate)} · ${fmtMoney(nextBonus.grossAmount)} gross (${nextBonus.effRate.toFixed(0)}% est. tax)</div>
+                      </div>
+                      <div class="text-sm font-bold num" style="color: var(--pos);">+${fmtMoney(nextBonus.estNet)}</div>
+                    </div>
+                  ` : ''}
+                  ${nextBill ? `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-semibold">${esc(nextBill.name)}</div>
+                        <div class="text-xs muted">Due day ${nextBill.dueDay} · ${nextBill.isSubscription ? 'Subscription' : 'Bill'}</div>
+                      </div>
+                      <div class="text-sm font-bold num">-${fmtMoney(nextBill.amount, 2)}</div>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <!-- Minimalist Affordability Check -->
+                <div class="sheet p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="text-sm font-semibold">Quick Affordability Check</div>
+                    <div class="text-xs mt-0.5 font-medium" style="color: ${okAfford ? 'var(--pos)' : 'var(--warn)'};">
+                      ${okAfford ? `Yes — ${fmtMoney(price)} fits comfortably in this month's surplus.` : `${fmtMoney(price)} stretches this month's surplus (${fmtMoney(free)} free).`}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <input id="affordInput" type="number" min="0" step="25" value="${price}" class="field py-1.5 text-xs num w-24"/>
+                    <button type="button" data-aff="500" class="btn-ghost py-1.5 px-2.5 text-xs">${state.currency}500</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Clean Accounts & Holdings Peek -->
+              <div class="lg:col-span-5">
+                <div class="sheet p-5">
+                  <div class="flex items-center justify-between mb-1">
+                    <h2 class="display-font text-base font-bold">Accounts</h2>
+                    <button type="button" data-jump="wealth" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">All Wealth</button>
+                  </div>
+                  ${(state.assets || []).map((a) => `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-medium">${esc(a.name)}</div>
+                        <div class="text-xs muted">${esc(a.type)}</div>
+                      </div>
+                      <div class="text-sm font-semibold num">${fmtMoney(a.value)}</div>
+                    </div>
+                  `).join('')}
+                  <div class="list-row">
+                    <div>
+                      <div class="text-sm font-medium">Vanguard & Morgan Stanley</div>
+                      <div class="text-xs muted">${(state.holdings || []).length} stocks & ETFs</div>
+                    </div>
+                    <div class="text-right num">
+                      <div class="text-sm font-semibold">${fmtMoney(s.portVal)}</div>
+                      <div class="text-xs font-medium" style="color: ${s.portGain >= 0 ? 'var(--pos)' : 'var(--neg)'};">${s.portGain >= 0 ? '+' : ''}${s.portGainPct.toFixed(1)}%</div>
+                    </div>
+                  </div>
+                  ${s.totalDebt > 0 ? `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-medium">Total Debt</div>
+                        <div class="text-xs muted">${(state.debts || []).length} accounts · ${s.weightedApr.toFixed(1)}% avg APR</div>
+                      </div>
+                      <div class="text-sm font-semibold num" style="color: var(--neg);">-${fmtMoney(s.totalDebt)}</div>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      function renderPay(s) {
+        const p = s.pay, pp = state.payProfile, sub = subTabs.pay || 'bonuses';
+        const denom = Math.max(1, p.grossPay + p.addNonTax);
+        return `
+          <div class="view-fade space-y-7">
+            <!-- Hero Paycheck Figure + Clean State/Gross Controls -->
+            <section class="sheet p-6 space-y-6">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <div class="text-xs muted">Predicted Net Paycheck · ${p.stubCount ? `Calibrated from ${p.stubCount} stub(s)` : `${p.stInfo.name} baseline`}</div>
+                  <div class="display-font text-4xl font-bold num mt-1" style="color: var(--pos);">${fmtMoney(p.netPay, 2)}</div>
+                  <div class="text-xs muted mt-1.5 num">${fmtMoney(p.monthlyNet)}/mo net · <strong>${fmtMoney(p.annualNetWithBonuses)}/yr</strong> incl. bonuses · Effective tax ${p.effPct.toFixed(1)}%</div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full sm:w-auto">
+                  <div><label class="block text-xs muted mb-1">State</label><select id="payStateSelect" class="field py-1.5 text-xs">${US_STATES.map((x) => `<option value="${x.code}" ${pp.stateCode === x.code ? 'selected' : ''}>${x.code} (${x.rate}%)</option>`).join('')}</select></div>
+                  <div><label class="block text-xs muted mb-1">Gross / Check</label><input id="payGrossInput" type="number" step="50" value="${pp.grossPerPaycheck}" class="field py-1.5 text-xs num"/></div>
+                  <div><label class="block text-xs muted mb-1">Frequency</label><select id="payFreqSelect" class="field py-1.5 text-xs"><option value="weekly" ${pp.payFrequency === 'weekly' ? 'selected' : ''}>Weekly</option><option value="biweekly" ${pp.payFrequency === 'biweekly' ? 'selected' : ''}>Biweekly</option><option value="semimonthly" ${pp.payFrequency === 'semimonthly' ? 'selected' : ''}>Semi-Mo</option><option value="monthly" ${pp.payFrequency === 'monthly' ? 'selected' : ''}>Monthly</option></select></div>
+                  <div><label class="block text-xs muted mb-1">Filing</label><select id="payFilingSelect" class="field py-1.5 text-xs"><option value="single" ${pp.filingStatus === 'single' ? 'selected' : ''}>Single</option><option value="married" ${pp.filingStatus === 'married' ? 'selected' : ''}>Married</option><option value="hoh" ${pp.filingStatus === 'hoh' ? 'selected' : ''}>HOH</option></select></div>
+                </div>
+              </div>
+
+              <!-- Minimal Proportional Breakdown Bar -->
+              <div class="space-y-2">
+                <div class="h-2.5 rounded-full overflow-hidden flex gap-0.5" style="background: var(--hover);">
+                  <div style="width:${(p.netPay / denom * 100).toFixed(1)}%; background: var(--pos);"></div>
+                  <div style="width:${((p.fedTax + p.ficaTax) / denom * 100).toFixed(1)}%; background: var(--c1);"></div>
+                  <div style="width:${(p.stateTax / denom * 100).toFixed(1)}%; background: var(--c3);"></div>
+                  <div style="width:${((p.preTax + p.postTax) / denom * 100).toFixed(1)}%; background: var(--c5);"></div>
+                </div>
+                <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs muted num">
+                  <span><strong style="color: var(--ink);">Net</strong> ${fmtMoney(p.netPay)}</span>
+                  <span>Fed & FICA ${fmtMoney(p.fedTax + p.ficaTax)}</span>
+                  <span>${p.stInfo.code} State ${fmtMoney(p.stateTax)}</span>
+                  <span>Pre-Tax ${fmtMoney(p.preTax)}</span>
+                  <span>Post-Tax ${fmtMoney(p.postTax)}</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Clean Underline Tabs (Robinhood / Monarch style) -->
+            <div class="flex items-center justify-between border-b" style="border-color: var(--line);">
+              <div class="flex overflow-x-auto no-scrollbar">
+                <button type="button" data-sub="pay:bonuses" class="tab-underline ${sub === 'bonuses' ? 'active' : ''}">Work Bonuses</button>
+                <button type="button" data-sub="pay:custom" class="tab-underline ${sub === 'custom' ? 'active' : ''}">Custom Pay Items</button>
+                <button type="button" data-sub="pay:stubs" class="tab-underline ${sub === 'stubs' ? 'active' : ''}">Pay Stubs (${p.stubCount})</button>
+              </div>
+            </div>
+
+            ${sub === 'bonuses' ? `
+              <section class="sheet p-5">
+                <div class="flex items-center justify-between mb-2">
+                  <div>
+                    <h2 class="display-font text-base font-bold">Work Bonuses & Payout Dates</h2>
+                    <p class="text-xs muted">Auto-withholding: 22% federal supplemental + ${p.stInfo.name} + FICA (${p.bonusDefPct.toFixed(1)}%)</p>
+                  </div>
+                  <button type="button" data-open-modal="bonus" class="btn-primary">+ Bonus</button>
+                </div>
+                ${p.bonuses.length ? p.bonuses.map((b) => `
+                  <div class="list-row">
+                    <div>
+                      <div class="text-sm font-semibold">${esc(b.name)}</div>
+                      <div class="text-xs muted">${fmtDate(b.payDate)}${b.daysAway !== null && b.daysAway >= 0 ? ` (in ${b.daysAway} days)` : ''} · ${esc(b.recurrence)} · Gross ${fmtMoney(b.grossAmount)}</div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                      <div class="text-right num">
+                        <div class="text-sm font-bold" style="color: var(--pos);">+${fmtMoney(b.estNet)} net</div>
+                        <div class="text-xs muted">-${fmtMoney(b.estTax)} tax</div>
+                      </div>
+                      <button type="button" data-del-bonus="${b.id}" class="muted cursor-pointer">×</button>
+                    </div>
+                  </div>
+                `).join('') : '<p class="text-xs muted py-6 text-center">No work bonuses added yet.</p>'}
+              </section>
+            ` : sub === 'custom' ? `
+              <section class="sheet p-5">
+                <div class="flex items-center justify-between mb-2">
+                  <div>
+                    <h2 class="display-font text-base font-bold">Custom Finance Items in Pay</h2>
+                    <p class="text-xs muted">401(k), HSA, stipends, overtime, ESPP, or custom splits ($ or %)</p>
+                  </div>
+                  <button type="button" data-open-modal="customPay" class="btn-primary">+ Pay Item</button>
+                </div>
+                ${(pp.customItems || []).map((it) => {
+                  const isAdd = it.kind.startsWith('addition');
+                  const amt = it.mode === 'percent' ? p.baseGross * (it.value / 100) : it.value;
+                  const lbl = { pretax: 'Pre-Tax Deduction', posttax: 'Post-Tax Split', addition_tax: 'Taxable Addition', addition_nontax: 'Non-Taxable Stipend' }[it.kind];
+                  return `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-semibold">${esc(it.name)}</div>
+                        <div class="text-xs muted">${lbl} · ${it.mode === 'percent' ? `${it.value}% of gross` : `${fmtMoney(it.value, 2)} fixed`}</div>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <span class="text-sm font-bold num" style="color:${isAdd ? 'var(--pos)' : 'var(--ink)'};">${isAdd ? '+' : '-'}${fmtMoney(amt, 2)}</span>
+                        <button type="button" data-del-cp="${it.id}" class="muted cursor-pointer">×</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('') || '<p class="text-xs muted py-6 text-center">No custom pay items yet.</p>'}
+              </section>
+            ` : `
+              <section class="sheet p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 class="display-font text-base font-bold">Pay Stub Memory (${p.stInfo.name})</h2>
+                    <p class="text-xs muted">Upload .pdf, .csv, .txt, or .json pay stubs — Luma remembers them to sharpen your forecast.</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <label class="btn-primary cursor-pointer">Upload File<input id="inputPayStubFile" type="file" accept=".pdf,.csv,.txt,.json" class="hidden"/></label>
+                    <button type="button" data-open-modal="paystubManual" class="btn-ghost">Manual</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-4 py-3 border-y text-xs" style="border-color: var(--line);">
+                  <div><span class="muted block">${p.stInfo.code} Baseline</span><strong class="text-base num">${p.baseTotalPct.toFixed(1)}%</strong></div>
+                  <div><span class="muted block">From ${p.stubCount} Stub(s)</span><strong class="text-base num" style="color: var(--accent);">${p.obsPct !== null ? `${p.obsPct.toFixed(1)}%` : '—'}</strong></div>
+                  <div><span class="muted block">Active Rate</span><strong class="text-base num" style="color: var(--pos);">${p.effPct.toFixed(1)}%</strong></div>
+                </div>
+
+                <div>
+                  ${(pp.stubs || []).map((st) => `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-semibold">${esc(st.filename)}</div>
+                        <div class="text-xs muted">${fmtDate(st.payDate)} · Gross ${fmtMoney(st.gross, 2)}</div>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <strong class="text-sm num" style="color: var(--pos);">${fmtMoney(st.net, 2)} net</strong>
+                        <button type="button" data-del-stub="${st.id}" class="muted cursor-pointer">×</button>
+                      </div>
+                    </div>
+                  `).join('') || '<p class="text-xs muted py-5 text-center">No stubs uploaded yet.</p>'}
+                </div>
+              </section>
+            `}
+          </div>
+        `;
+      }
+
+      function renderSpending(s) {
+        const sub = subTabs.spending || 'subs';
+        const inc = Math.max(1, s.monthlyIncome);
+        const filtered = (state.transactions || []).filter((t) => !txSearch || t.title.toLowerCase().includes(txSearch.toLowerCase())).sort((a, b) => b.date.localeCompare(a.date));
+
+        // Subscription analysis engine
+        const subs = (state.recurring || []).filter((r) => r.isSubscription);
+        const subMo = (r) => normMo(r.amount, r.frequency);
+        const needMo = subs.filter((r) => (r.verdict || 'need') === 'need').reduce((a, r) => a + subMo(r), 0);
+        const maybeMo = subs.filter((r) => r.verdict === 'maybe').reduce((a, r) => a + subMo(r), 0);
+        const cutSubs = subs.filter((r) => r.verdict === 'cut');
+        const cutMo = cutSubs.reduce((a, r) => a + subMo(r), 0);
+        const cut10Yr = cutMo * 177.93; // monthly compounding at 7.5% for 10 years
+        const netHourly = Math.max(12, (s.pay.monthlyNet || 3500) / 173.3);
+        const totalSubHoursYr = (s.subsMo * 12) / netHourly;
+
+        // Overlap & unused detector
+        const groupCounts = {};
+        subs.forEach((r) => { const g = r.subGroup || 'General'; groupCounts[g] = (groupCounts[g] || 0) + 1; });
+        const overlapGroup = Object.entries(groupCounts).find(([, n]) => n >= 2);
+        const unusedCount = subs.filter((r) => r.usage === 'Unused' || r.usage === 'Rarely').length;
+        const adviceLine = unusedCount > 0
+          ? `${unusedCount} subscription${unusedCount > 1 ? 's are' : ' is'} rarely used or unused${overlapGroup ? ` and you have ${overlapGroup[1]} in ${overlapGroup[0]}` : ''}. Cutting marked items saves ${fmtMoney(cutMo * 12)}/yr (${fmtMoney(cut10Yr)} invested over 10 yrs).`
+          : `All subscriptions are actively used (~${totalSubHoursYr.toFixed(0)} hrs of after-tax work/yr at ${fmtMoney(netHourly)}/hr).`;
+
+        return `
+          <div class="view-fade space-y-6">
+            <div class="grid grid-cols-3 gap-4 pb-5 border-b" style="border-color: var(--line);">
+              <div><div class="text-xs muted">Spent</div><div class="display-font text-2xl font-bold num mt-0.5">${fmtMoney(s.spent)}</div></div>
+              <div><div class="text-xs muted">Left in Budget</div><div class="display-font text-2xl font-bold num mt-0.5" style="color:${s.remBudget > 0 ? 'var(--pos)' : 'var(--neg)'};">${fmtMoney(s.remBudget)}</div></div>
+              <div><div class="text-xs muted">Subscriptions</div><div class="display-font text-2xl font-bold num mt-0.5">${fmtMoney(s.subsMo)}/mo</div></div>
+            </div>
+
+            <div class="flex items-center justify-between border-b gap-2" style="border-color: var(--line);">
+              <div class="flex overflow-x-auto no-scrollbar">
+                <button type="button" data-sub="spending:subs" class="tab-underline ${sub === 'subs' ? 'active' : ''}">Subscriptions (${subs.length})</button>
+                <button type="button" data-sub="spending:budget" class="tab-underline ${sub === 'budget' ? 'active' : ''}">Budgets</button>
+                <button type="button" data-sub="spending:tx" class="tab-underline ${sub === 'tx' ? 'active' : ''}">Transactions</button>
+                <button type="button" data-sub="spending:bills" class="tab-underline ${sub === 'bills' ? 'active' : ''}">All Bills</button>
+              </div>
+              <button type="button" data-open-modal="${sub === 'subs' || sub === 'bills' ? 'recurring' : 'transaction'}" class="btn-ghost py-1 text-xs mb-1 shrink-0">${sub === 'subs' ? '+ Subscription' : sub === 'bills' ? '+ Bill' : '+ Expense'}</button>
+            </div>
+
+            ${sub === 'subs' ? `
+              <section class="sheet p-5 space-y-5">
+                <!-- Need vs Maybe vs Cut Summary -->
+                <div class="grid grid-cols-3 gap-4 pb-4 border-b" style="border-color: var(--line);">
+                  <div>
+                    <div class="text-xs muted">Need (Keep)</div>
+                    <div class="text-xl font-bold num mt-0.5">${fmtMoney(needMo, 2)}<span class="text-xs font-normal muted">/mo</span></div>
+                  </div>
+                  <div>
+                    <div class="text-xs muted">Maybe (Review)</div>
+                    <div class="text-xl font-bold num mt-0.5" style="color: var(--warn);">${fmtMoney(maybeMo, 2)}<span class="text-xs font-normal muted">/mo</span></div>
+                  </div>
+                  <div>
+                    <div class="text-xs muted">Potential Cut Savings</div>
+                    <div class="text-xl font-bold num mt-0.5" style="color: var(--pos);">+${fmtMoney(cutMo * 12)}<span class="text-xs font-normal muted">/yr</span></div>
+                  </div>
+                </div>
+
+                <!-- Calm 1-Line Analyzer Insight + Apply Cuts -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
+                  <p class="text-xs leading-relaxed muted">${adviceLine}</p>
+                  ${cutSubs.length ? `<button type="button" id="btnApplySubCuts" class="btn-primary shrink-0 py-1.5 px-3.5 text-xs">Cancel ${cutSubs.length} Marked (${fmtMoney(cutMo)}/mo)</button>` : ''}
+                </div>
+
+                <!-- Subscription Rows -->
+                <div>
+                  ${subs.length ? subs.map((r) => {
+                    const mo = subMo(r);
+                    const hrs = mo / netHourly;
+                    const v = r.verdict || 'need';
+                    const usage = r.usage || 'Weekly';
+                    return `
+                      <div class="list-row flex-col sm:flex-row sm:items-center items-stretch">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-sm font-semibold">${esc(r.name)}</span>
+                            <span class="text-xs muted">${esc(r.subGroup || 'General')} · ${r.frequency === 'yearly' ? `${fmtMoney(r.amount)}/yr` : `Day ${r.dueDay}`}</span>
+                          </div>
+                          <div class="text-xs muted num mt-0.5">
+                            <strong style="color: var(--ink);">${fmtMoney(mo, 2)}/mo</strong> (${fmtMoney(mo * 12)}/yr) · ~${hrs.toFixed(1)} hrs work/mo
+                          </div>
+                        </div>
+                        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                          <select data-sub-usage="${r.id}" aria-label="Usage frequency" class="field py-1 px-2 text-xs w-24">
+                            ${['Daily', 'Weekly', 'Rarely', 'Unused'].map((u) => `<option ${usage === u ? 'selected' : ''}>${u}</option>`).join('')}
+                          </select>
+                          <div class="inline-flex p-0.5 rounded-full border" style="background: var(--bg); border-color: var(--line);">
+                            <button type="button" data-sub-verdict="${r.id}:need" class="px-2.5 py-1 text-xs font-semibold rounded-full cursor-pointer" style="${v === 'need' ? 'background: var(--pos); color: #fff;' : 'color: var(--muted);'}">Need</button>
+                            <button type="button" data-sub-verdict="${r.id}:maybe" class="px-2.5 py-1 text-xs font-semibold rounded-full cursor-pointer" style="${v === 'maybe' ? 'background: var(--warn); color: #fff;' : 'color: var(--muted);'}">Maybe</button>
+                            <button type="button" data-sub-verdict="${r.id}:cut" class="px-2.5 py-1 text-xs font-semibold rounded-full cursor-pointer" style="${v === 'cut' ? 'background: var(--neg); color: #fff;' : 'color: var(--muted);'}">Cut</button>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('') : '<p class="text-xs muted py-6 text-center">No subscriptions tracked yet. Click "+ Subscription" to analyze what you need and what you can cut.</p>'}
+                </div>
+              </section>
+            ` : sub === 'budget' ? `
+              <section class="sheet p-5 space-y-5">
+                <div class="grid grid-cols-3 gap-4 pb-4 border-b text-xs" style="border-color: var(--line);">
+                  <div><span class="muted">Needs (${state.splitRule.needs}%)</span><div class="text-base font-bold num mt-0.5">${Math.round((s.needs / inc) * 100)}% <span class="font-normal muted">${fmtMoney(s.needs)}</span></div></div>
+                  <div><span class="muted">Wants (${state.splitRule.wants}%)</span><div class="text-base font-bold num mt-0.5">${Math.round((s.wants / inc) * 100)}% <span class="font-normal muted">${fmtMoney(s.wants)}</span></div></div>
+                  <div><span class="muted">Savings (${state.splitRule.savings}%)</span><div class="text-base font-bold num mt-0.5" style="color: var(--pos);">${Math.max(0, Math.round(((s.monthlyIncome - s.needs - s.wants) / inc) * 100))}%</div></div>
+                </div>
+                <div>
+                  ${Object.entries(state.budgets || {}).map(([cat, cap]) => {
+                    const sp = s.catSpend[cat] || 0, pct = cap > 0 ? Math.min(100, (sp / cap) * 100) : 0, over = sp > cap && cap > 0;
+                    return `
+                      <div class="py-3 border-b last:border-b-0 space-y-1.5" style="border-color: var(--line);">
+                        <div class="flex justify-between text-sm">
+                          <span class="font-medium">${esc(cat)}</span>
+                          <span class="num"><strong>${fmtMoney(sp)}</strong> <button type="button" data-edit-budget="${esc(cat)}" class="muted hover:underline cursor-pointer">/ ${fmtMoney(cap)}</button></span>
+                        </div>
+                        <div class="h-1.5 rounded-full overflow-hidden" style="background: var(--hover);">
+                          <div class="h-full rounded-full" style="width:${pct.toFixed(1)}%; background:${over ? 'var(--neg)' : 'var(--accent)'};"></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </section>
+            ` : sub === 'tx' ? `
+              <section class="sheet p-5 space-y-3">
+                <input id="txSearchInput" type="search" value="${esc(txSearch)}" placeholder="Filter transactions..." class="field py-2 text-xs max-w-xs"/>
+                <div>
+                  ${filtered.map((t) => `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-medium">${esc(t.title)}</div>
+                        <div class="text-xs muted">${esc(t.date)} · ${esc(t.category)}</div>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <span class="text-sm font-semibold num" style="color:${t.type === 'income' ? 'var(--pos)' : 'var(--ink)'};">${t.type === 'income' ? '+' : '-'}${fmtMoney(t.amount, 2)}</span>
+                        <button type="button" data-del-tx="${t.id}" class="muted cursor-pointer">×</button>
+                      </div>
+                    </div>
+                  `).join('') || '<p class="text-xs muted py-6 text-center">No transactions found.</p>'}
+                </div>
+              </section>
+            ` : `
+              <section class="sheet p-5">
+                ${[...(state.recurring || [])].sort((a, b) => a.dueDay - b.dueDay).map((b) => `
+                  <div class="list-row">
+                    <div>
+                      <div class="text-sm font-medium">${esc(b.name)}</div>
+                      <div class="text-xs muted">Day ${b.dueDay} · ${b.isSubscription ? 'Subscription' : 'Bill'}</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <span class="text-sm font-semibold num">${fmtMoney(b.amount, 2)}</span>
+                      ${b.paidThisMonth ? '<span class="text-xs font-semibold" style="color: var(--pos);">Paid</span>' : `<button type="button" data-pay-bill="${b.id}" class="btn-ghost py-1 px-2.5 text-xs">Mark Paid</button>`}
+                      <button type="button" data-del-bill="${b.id}" class="muted cursor-pointer">×</button>
+                    </div>
+                  </div>
+                `).join('') || '<p class="text-xs muted py-6 text-center">No bills tracked yet.</p>'}
+              </section>
+            `}
+          </div>
+        `;
+      }
+
+      function renderDebtBlock() {
+        const ex = Number(state.debtExtraMonthly) || 0;
+        const sMin = simDebt(state.debts, 'minimums', 0), sAval = simDebt(state.debts, 'avalanche', ex), sSnow = simDebt(state.debts, 'snowball', ex);
+        const act = state.debtStrategy === 'avalanche' ? sAval : sSnow;
+        const maxM = Math.max(12, Math.min(180, sMin.series.length - 1));
+        const yMax = Math.max(1, sMin.series[0]?.balance || 1);
+        return `
+          <div class="grid grid-cols-3 gap-4 py-4 border-y" style="border-color: var(--line);">
+            <div><div class="text-xs muted">Minimums Only</div><div class="text-lg font-bold num mt-0.5">${addMonthsLabel(sMin.months)}</div><div class="text-xs muted num">${fmtMoney(sMin.interest)} int.</div></div>
+            <div><div class="text-xs font-semibold" style="color: var(--accent);">Avalanche</div><div class="text-lg font-bold num mt-0.5">${addMonthsLabel(sAval.months)}</div><div class="text-xs muted num">${fmtDur(sAval.months)} · ${fmtMoney(sAval.interest)}</div></div>
+            <div><div class="text-xs font-semibold" style="color: var(--pos);">Snowball</div><div class="text-lg font-bold num mt-0.5">${addMonthsLabel(sSnow.months)}</div><div class="text-xs muted num">${fmtDur(sSnow.months)} · ${fmtMoney(sSnow.interest)}</div></div>
+          </div>
+          ${(state.debts || []).length ? renderLineChartSVG(
+            act.series.filter((p) => p.month <= maxM).map((p) => ({ x: p.month, y: p.balance })),
+            sMin.series.filter((p) => p.month <= maxM).map((p) => ({ x: p.month, y: p.balance })),
+            maxM, yMax, 'var(--accent)', 'var(--muted)', (m) => m === 0 ? 'Now' : m >= 12 ? `${(m / 12).toFixed(1)}y` : `${m}m`
+          ) : ''}
+        `;
+      }
+
+      function renderPlan(s) {
+        const sub = subTabs.plan || 'goals';
+        return `
+          <div class="view-fade space-y-6">
+            <div class="flex items-center justify-between border-b" style="border-color: var(--line);">
+              <div class="flex">
+                <button type="button" data-sub="plan:goals" class="tab-underline ${sub === 'goals' ? 'active' : ''}">Savings Goals</button>
+                <button type="button" data-sub="plan:debt" class="tab-underline ${sub === 'debt' ? 'active' : ''}">Debt Payoff (${fmtCompact(s.totalDebt)})</button>
+              </div>
+              <button type="button" data-open-modal="${sub === 'debt' ? 'debt' : 'goal'}" class="btn-ghost py-1 text-xs mb-1">${sub === 'debt' ? '+ Debt' : '+ Goal'}</button>
+            </div>
+
+            ${sub === 'goals' ? `
+              <section class="sheet p-5">
+                ${(state.goals || []).map((g) => {
+                  const boost = Number(g.whatIfBoost) || 0, pr = projectGoal(g, boost);
+                  return `
+                    <div class="py-4 border-b last:border-b-0 space-y-3" style="border-color: var(--line);">
+                      <div class="flex items-start justify-between gap-3">
+                        <div>
+                          <div class="text-base font-semibold">${esc(g.name)}</div>
+                          <div class="text-xs muted num">${fmtMoney(g.currentAmount)} of ${fmtMoney(g.targetAmount)} (${pr.pct.toFixed(0)}%) · Target <strong id="gd-${g.id}" style="color: var(--ink);">${addMonthsLabel(pr.months)}</strong></div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <button type="button" data-contrib-goal="${g.id}" class="btn-ghost py-1 px-2.5 text-xs">+ Add</button>
+                          <button type="button" data-del-goal="${g.id}" class="muted cursor-pointer">×</button>
+                        </div>
+                      </div>
+                      <div class="h-2 rounded-full overflow-hidden" style="background: var(--hover);">
+                        <div class="h-full rounded-full" style="width:${pr.pct.toFixed(1)}%; background: var(--pos);"></div>
+                      </div>
+                      <div class="flex items-center gap-3 text-xs">
+                        <span class="muted shrink-0">Boost/mo</span>
+                        <input type="range" min="0" max="1000" step="25" value="${boost}" data-goal-slider="${g.id}" class="clean-range"/>
+                        <strong id="gb-${g.id}" class="num shrink-0" style="color: var(--accent);">+${fmtMoney(boost)}</strong>
+                      </div>
+                    </div>
+                  `;
+                }).join('') || '<p class="text-xs muted py-6 text-center">No goals added yet.</p>'}
+              </section>
+            ` : `
+              <section class="sheet p-5 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-sm font-semibold">Extra Monthly Payment: <span id="debtExtraLbl" class="num" style="color: var(--accent);">+${fmtMoney(state.debtExtraMonthly)}/mo</span></div>
+                  <div class="flex gap-1.5">
+                    <button type="button" data-debt-strat="avalanche" class="btn-ghost py-1 px-3 text-xs" style="${state.debtStrategy === 'avalanche' ? 'border-color: var(--accent); color: var(--accent);' : ''}">Avalanche</button>
+                    <button type="button" data-debt-strat="snowball" class="btn-ghost py-1 px-3 text-xs" style="${state.debtStrategy === 'snowball' ? 'border-color: var(--accent); color: var(--accent);' : ''}">Snowball</button>
+                  </div>
+                </div>
+                <input id="debtExtraSlider" type="range" min="0" max="1500" step="25" value="${state.debtExtraMonthly}" class="clean-range"/>
+                <div id="debtDynamic" class="space-y-4">${renderDebtBlock()}</div>
+                <div>
+                  ${(state.debts || []).map((d) => `
+                    <div class="list-row">
+                      <div><div class="text-sm font-medium">${esc(d.name)}</div><div class="text-xs muted num">${d.apr}% APR · Min ${fmtMoney(d.minPayment)}/mo</div></div>
+                      <div class="flex items-center gap-3">
+                        <strong class="text-sm num">${fmtMoney(d.balance)}</strong>
+                        <button type="button" data-pay-debt="${d.id}" class="btn-ghost py-1 px-2.5 text-xs">Pay</button>
+                        <button type="button" data-del-debt="${d.id}" class="muted cursor-pointer">×</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </section>
+            `}
+          </div>
+        `;
+      }
+
+      function renderWealth(s) {
+        const sub = subTabs.wealth || 'stocks';
+        const hs = state.holdings || [];
+        const brokers = ['All', ...new Set(hs.map((h) => h.brokerage || 'Other'))];
+        const filtered = stockBrokerFilter === 'All' ? hs : hs.filter((h) => (h.brokerage || 'Other') === stockBrokerFilter);
+        const nw = projNW();
+
+        return `
+          <div class="view-fade space-y-6">
+            <div class="grid grid-cols-3 gap-4 pb-5 border-b" style="border-color: var(--line);">
+              <div><div class="text-xs muted">Stocks & ETFs</div><div class="display-font text-2xl font-bold num mt-0.5">${fmtMoney(s.portVal)}</div></div>
+              <div><div class="text-xs muted">Total Gain</div><div class="display-font text-2xl font-bold num mt-0.5" style="color:${s.portGain >= 0 ? 'var(--pos)' : 'var(--neg)'};">${s.portGain >= 0 ? '+' : ''}${fmtMoney(s.portGain)}</div></div>
+              <div><div id="nwTitle" class="text-xs muted">In ${state.nwHorizonYears} Years</div><div id="nwVal" class="display-font text-2xl font-bold num mt-0.5" style="color: var(--pos);">${fmtCompact(nw.end.netWorth)}</div></div>
+            </div>
+
+            <div class="flex items-center justify-between border-b" style="border-color: var(--line);">
+              <div class="flex">
+                <button type="button" data-sub="wealth:stocks" class="tab-underline ${sub === 'stocks' ? 'active' : ''}">Stocks & Brokerages</button>
+                <button type="button" data-sub="wealth:nw" class="tab-underline ${sub === 'nw' ? 'active' : ''}">Long-Term Forecast</button>
+              </div>
+              <div class="flex gap-1.5 mb-1">
+                ${sub === 'stocks' ? '<button type="button" id="btnRefreshQuotes" class="btn-ghost py-1 text-xs">Refresh</button>' : ''}
+                <button type="button" data-open-modal="${sub === 'stocks' ? 'holding' : 'asset'}" class="btn-primary py-1 text-xs">${sub === 'stocks' ? '+ Stock' : '+ Asset'}</button>
+              </div>
+            </div>
+
+            ${sub === 'stocks' ? `
+              <section class="sheet p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+                    ${brokers.map((b) => `<button type="button" data-broker="${esc(b)}" class="btn-ghost py-1 px-3 text-xs" style="${stockBrokerFilter === b ? 'border-color: var(--accent); color: var(--accent);' : ''}">${esc(b)}</button>`).join('')}
+                  </div>
+                  <span class="text-xs muted num">Dividends: ${fmtMoney(s.annDiv)}/yr</span>
+                </div>
+                <div>
+                  ${filtered.map((h) => {
+                    const val = h.shares * h.price, gain = val - h.shares * h.avgCost, pct = h.avgCost > 0 ? (gain / (h.shares * h.avgCost)) * 100 : 0;
+                    return `
+                      <div class="list-row">
+                        <div>
+                          <div class="text-sm font-bold">${esc(h.ticker)} <span class="font-normal muted">· ${esc(h.name)}</span></div>
+                          <div class="text-xs muted num">${esc(h.brokerage)} · ${h.shares} sh @ ${fmtMoney(h.price, 2)}</div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                          <div class="text-right num">
+                            <div class="text-sm font-semibold">${fmtMoney(val, 2)}</div>
+                            <div class="text-xs font-semibold" style="color:${gain >= 0 ? 'var(--pos)' : 'var(--neg)'};">${gain >= 0 ? '+' : ''}${pct.toFixed(1)}%</div>
+                          </div>
+                          <button type="button" data-edit-h="${h.id}" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">Edit</button>
+                          <button type="button" data-del-h="${h.id}" class="muted cursor-pointer">×</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('') || '<p class="text-xs muted py-6 text-center">No holdings tracked yet.</p>'}
+                </div>
+              </section>
+            ` : `
+              <section class="sheet p-5 space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div class="space-y-1.5"><div class="flex justify-between"><span class="muted">Horizon</span><strong id="nwHL" class="num">${state.nwHorizonYears} yrs</strong></div><input id="nwHS" type="range" min="3" max="30" value="${state.nwHorizonYears}" class="clean-range"/></div>
+                  <div class="space-y-1.5"><div class="flex justify-between"><span class="muted">Invest / mo</span><strong id="nwIL" class="num">${fmtMoney(state.nwMonthlyInvest)}</strong></div><input id="nwIS" type="range" min="0" max="4000" step="50" value="${state.nwMonthlyInvest}" class="clean-range"/></div>
+                  <div class="space-y-1.5"><div class="flex justify-between"><span class="muted">Return %</span><strong id="nwRL" class="num">${state.nwReturnRate}%</strong></div><input id="nwRS" type="range" min="2" max="12" step="0.5" value="${state.nwReturnRate}" class="clean-range"/></div>
+                </div>
+                <div id="nwChart">${renderLineChartSVG(nw.pts.map((p) => ({ x: p.year, y: p.netWorth })), nw.pts.map((p) => ({ x: p.year, y: p.contrib })), state.nwHorizonYears, Math.max(10000, ...nw.pts.map((p) => p.netWorth)), 'var(--pos)', 'var(--muted)', (y) => y === 0 ? 'Now' : `Yr ${y}`)}</div>
+              </section>
+            `}
+          </div>
+        `;
+      }
+
+      // Pay Stub Parser
+      function parseStubFile(text, filename = '') {
+        let clean = text;
+        if (text.startsWith('%PDF')) clean = (text.match(/\(([^()]{2,120})\)/g) || []).map((m) => m.slice(1, -1)).join('\n');
+        try { const j = JSON.parse(clean); if (j.gross || j.net) return { filename, payDate: j.payDate || dateOffset(0), gross: Number(j.gross) || 0, net: Number(j.net) || 0, fedTax: Number(j.fedTax) || 0, stateTax: Number(j.stateTax) || 0, fica: Number(j.fica) || 0 }; } catch {}
+        const pick = (re) => { const m = clean.match(re); return m ? Math.abs(parseFloat(m[1].replace(/[^0-9.-]/g, '')) || 0) : 0; };
+        const gross = pick(/(?:gross\s*(?:pay|earnings|wages)?|total\s*gross)[^\d$]*\$?\s*([\d,]+\.\d{2})/i);
+        const net = pick(/(?:net\s*(?:pay|distribution|check)|take[\s-]*home)[^\d$]*\$?\s*([\d,]+\.\d{2})/i);
+        const fedTax = pick(/(?:federal\s*(?:income\s*)?tax|fed\s*withholding)[^\d$]*\$?\s*([\d,]+\.\d{2})/i);
+        const stateTax = pick(/(?:state\s*(?:income\s*)?tax|state\s*withholding)[^\d$]*\$?\s*([\d,]+\.\d{2})/i);
+        const fica = pick(/(?:social\s*security|oasdi|fica)[^\d$]*\$?\s*([\d,]+\.\d{2})/i) + pick(/(?:medicare)[^\d$]*\$?\s*([\d,]+\.\d{2})/i);
+        return { filename, payDate: dateOffset(0), gross, net, fedTax, stateTax, fica };
+      }
+
+      // Modals
+      function openModal(type, extra = null) {
+        const root = document.getElementById('modalRoot'), dlg = document.getElementById('modalDialog');
+        const head = (t, s) => `<div class="flex items-start justify-between mb-4"><div><h3 class="display-font text-lg font-bold">${t}</h3>${s ? `<p class="text-xs muted mt-0.5">${s}</p>` : ''}</div><button type="button" id="mClose" class="text-lg muted cursor-pointer px-1">×</button></div>`;
+        let h = '';
+        if (type === 'auth') {
+          if (currentUser) {
+            h = `${head('Your Luma Account', currentUser.provider === 'google' ? 'Signed in with Google' : 'Signed in with Email')}<div class="space-y-4">
+              <div class="flex items-center gap-3 py-2">
+                <span class="w-11 h-11 rounded-full flex items-center justify-center text-base font-bold shrink-0" style="background: var(--accent); color: #fff;">${esc((currentUser.name || currentUser.email || 'U')[0].toUpperCase())}</span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold truncate">${esc(currentUser.name || 'Luma User')}</div>
+                  <div class="text-xs muted truncate">${esc(currentUser.email)}</div>
+                </div>
+              </div>
+              <div class="text-xs muted py-2 border-y" style="border-color: var(--line);">
+                ${backendInfo.connected ? 'Synced to your private encrypted Luma server vault.' : 'Saved privately to this account in your browser. Host luma-finance for cross-device encrypted cloud sync.'}
+              </div>
+              <button type="button" id="btnSignOut" class="btn-ghost w-full py-2.5 text-xs" style="color: var(--neg);">Sign Out</button>
+            </div>`;
+          } else {
+            const isReg = authModalTab === 'signup';
+            const gSvg = '<svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>';
+            h = `${head(isReg ? 'Create your account' : 'Sign in to Luma', 'Keep your finances, pay stubs & subscriptions saved to your account')}<div class="space-y-4">
+              <!-- Google Sign-In -->
+              <div id="googleBtnSlot">
+                <button type="button" id="btnGoogleAuth" class="btn-ghost w-full py-2.5 text-xs flex items-center justify-center gap-2.5" style="background: var(--surface);">
+                  ${gSvg}
+                  <span>Continue with Google</span>
+                </button>
+              </div>
+              <form id="fGoogleLocal" class="hidden space-y-2.5 p-3 rounded-xl border" style="background: var(--bg); border-color: var(--line);">
+                <div class="text-xs font-semibold">Enter your Google account email</div>
+                <input name="email" type="email" required placeholder="you@gmail.com" class="field py-2 text-xs"/>
+                <input name="name" type="text" placeholder="Your name (optional)" class="field py-2 text-xs"/>
+                <button type="submit" class="btn-primary w-full py-2 text-xs">Continue with Google Account</button>
+              </form>
+
+              <div class="flex items-center gap-3 text-xs muted">
+                <span class="flex-1 border-t" style="border-color: var(--line);"></span>
+                <span>or with email</span>
+                <span class="flex-1 border-t" style="border-color: var(--line);"></span>
+              </div>
+
+              <!-- Email + Password Form -->
+              <form id="fEmailAuth" class="space-y-3">
+                ${isReg ? '<input name="name" type="text" required placeholder="Full name" class="field"/>' : ''}
+                <input name="email" type="email" required placeholder="Email address" class="field"/>
+                <input name="password" type="password" minlength="6" required placeholder="Password (min 6 chars)" class="field"/>
+                <button type="submit" class="btn-primary w-full py-2.5">${isReg ? 'Create Account' : 'Sign In with Email'}</button>
+              </form>
+
+              <div class="text-center text-xs muted pt-1">
+                ${isReg ? 'Already have an account?' : 'New to Luma?'}
+                <button type="button" id="btnToggleAuthTab" class="font-semibold ml-1 cursor-pointer" style="color: var(--accent);">${isReg ? 'Sign in' : 'Create one'}</button>
+              </div>
+            </div>`;
+          }
+        } else if (type === 'quickAdd') {
+          h = `${head('Add to Luma')}<div class="divide-y" style="border-color: var(--line);">${[
+            ['recurring', 'Subscription or Bill', 'Analyze need vs. cut & due day'],
+            ['bonus', 'Work Bonus', 'Set exact payout day & net estimate'],
+            ['customPay', 'Custom Pay Item', '401k, HSA, stipend, overtime, ESPP'],
+            ['paystubManual', 'Pay Stub Entry', 'Improves US state tax prediction'],
+            ['transaction', 'Expense or Income', 'Log spending'],
+            ['holding', 'Stock or ETF', 'Vanguard, Morgan Stanley, Fidelity'],
+            ['goal', 'Savings Goal', 'Project completion date'],
+            ['debt', 'Debt Account', 'Card or loan payoff'],
+            ['asset', 'Cash / 401(k) Account', 'Checking, HYSA, retirement']
+          ].map(([m, t, s]) => `<button type="button" data-open-modal="${m}" class="w-full py-2.5 flex items-center justify-between text-left cursor-pointer hover:opacity-80"><div><div class="text-sm font-semibold">${t}</div><div class="text-xs muted">${s}</div></div><span class="muted">→</span></button>`).join('')}</div>`;
+        } else if (type === 'bonus') {
+          h = `${head('Schedule Work Bonus')}<form id="fBonus" class="space-y-3">
+            <input name="name" required placeholder="Bonus name (e.g. Annual Bonus)" class="field"/>
+            <div class="grid grid-cols-2 gap-2"><input name="grossAmount" type="number" min="1" required placeholder="Gross amount" class="field num"/><input name="payDate" type="date" value="${dateOffset(14)}" required class="field"/></div>
+            <div class="grid grid-cols-2 gap-2"><select name="recurrence" class="field"><option value="one-time">One-Time</option><option value="annual" selected>Annual</option><option value="quarterly">Quarterly</option></select><select name="taxMode" class="field"><option value="supplemental">Auto (22% Fed + State)</option><option value="custom">Custom %</option></select></div>
+            <input name="customTaxRate" type="number" step="0.5" value="30" placeholder="Custom tax % (if Custom)" class="field num"/>
+            <button type="submit" class="btn-primary w-full py-2.5">Save Bonus</button>
+          </form>`;
+        } else if (type === 'customPay') {
+          h = `${head('Custom Pay Item')}<form id="fCP" class="space-y-3">
+            <input name="name" required placeholder="e.g. 401(k), Overtime, Stipend, ESPP" class="field"/>
+            <select name="kind" class="field"><option value="pretax">Pre-Tax Deduction</option><option value="posttax">Post-Tax Split</option><option value="addition_tax">Taxable Addition</option><option value="addition_nontax">Non-Taxable Stipend</option></select>
+            <div class="grid grid-cols-2 gap-2"><select name="mode" class="field"><option value="fixed">Fixed ${esc(state.currency)} / check</option><option value="percent">% of gross</option></select><input name="value" type="number" step="0.01" min="0.01" required placeholder="Amount or %" class="field num"/></div>
+            <button type="submit" class="btn-primary w-full py-2.5">Add to Paycheck</button>
+          </form>`;
+        } else if (type === 'paystubManual') {
+          const d = extra || { filename: 'Pay Stub', payDate: dateOffset(0), gross: state.payProfile.grossPerPaycheck || '', net: '', fedTax: 0, stateTax: 0, fica: 0 };
+          h = `${head('Save Pay Stub to Memory', 'Calibrates your state tax & net pay forecast')}<form id="fStub" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2"><input name="filename" value="${esc(d.filename)}" required class="field"/><input name="payDate" type="date" value="${esc(d.payDate)}" required class="field"/></div>
+            <div class="grid grid-cols-2 gap-2"><input name="gross" type="number" step="0.01" value="${d.gross}" required placeholder="Gross pay" class="field num"/><input name="net" type="number" step="0.01" value="${d.net}" required placeholder="Net pay" class="field num"/></div>
+            <div class="grid grid-cols-3 gap-2"><input name="fedTax" type="number" step="0.01" value="${d.fedTax || 0}" placeholder="Fed tax" class="field num"/><input name="stateTax" type="number" step="0.01" value="${d.stateTax || 0}" placeholder="State tax" class="field num"/><input name="fica" type="number" step="0.01" value="${d.fica || 0}" placeholder="FICA" class="field num"/></div>
+            <button type="submit" class="btn-primary w-full py-2.5">Save & Calibrate</button>
+          </form>`;
+        } else if (type === 'transaction') {
+          h = `${head('Log Transaction')}<form id="fTx" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2"><select name="type" class="field"><option value="expense">Expense</option><option value="income">Income</option></select><input name="amount" type="number" step="0.01" min="0.01" required placeholder="Amount" class="field num"/></div>
+            <input name="title" required placeholder="Merchant or title" class="field"/>
+            <div class="grid grid-cols-2 gap-2"><select name="category" class="field">${CATEGORIES.map((c) => `<option>${esc(c.name)}</option>`).join('')}</select><input name="date" type="date" value="${dateOffset(0)}" required class="field"/></div>
+            <button type="submit" class="btn-primary w-full py-2.5">Save</button>
+          </form>`;
+        } else if (type === 'recurring') {
+          h = `${head('Add Subscription or Bill', 'Analyze whether you truly need it or can cut it')}<form id="fRec" class="space-y-3">
+            <input name="name" required placeholder="e.g. Netflix, iCloud+, Gym, Rent" class="field"/>
+            <div class="grid grid-cols-3 gap-2">
+              <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Amount" class="field num"/>
+              <select name="frequency" class="field"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
+              <input name="dueDay" type="number" min="1" max="31" value="15" required placeholder="Day" class="field num"/>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <select name="subGroup" class="field"><option>Streaming</option><option>Music & Audio</option><option>Cloud & Media</option><option>Productivity</option><option>Fitness</option><option>Shopping</option><option>Software</option><option>Other</option></select>
+              <select name="usage" class="field"><option>Daily</option><option selected>Weekly</option><option>Rarely</option><option>Unused</option></select>
+              <select name="verdict" class="field"><option value="need">Need</option><option value="maybe">Maybe</option><option value="cut">Cut</option></select>
+            </div>
+            <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="isSubscription" checked/> Include in Subscriptions Analyzer</label>
+            <button type="submit" class="btn-primary w-full py-2.5">Save</button>
+          </form>`;
+        } else if (type === 'goal') {
+          h = `${head('New Savings Goal')}<form id="fGoal" class="space-y-3">
+            <input name="name" required placeholder="Goal name" class="field"/>
+            <div class="grid grid-cols-2 gap-2"><input name="targetAmount" type="number" min="1" required placeholder="Target $" class="field num"/><input name="currentAmount" type="number" min="0" value="0" required placeholder="Saved $" class="field num"/></div>
+            <div class="grid grid-cols-2 gap-2"><input name="monthlyContribution" type="number" min="0" required placeholder="Monthly $" class="field num"/><input name="apy" type="number" step="0.1" value="4.2" placeholder="APY %" class="field num"/></div>
+            <button type="submit" class="btn-primary w-full py-2.5">Create Goal</button>
+          </form>`;
+        } else if (type === 'debt') {
+          h = `${head('Add Debt')}<form id="fDebt" class="space-y-3">
+            <input name="name" required placeholder="Card or loan name" class="field"/>
+            <div class="grid grid-cols-3 gap-2"><input name="balance" type="number" min="1" required placeholder="Balance" class="field num"/><input name="apr" type="number" step="0.1" required placeholder="APR %" class="field num"/><input name="minPayment" type="number" min="1" required placeholder="Min/mo" class="field num"/></div>
+            <button type="submit" class="btn-primary w-full py-2.5">Add Debt</button>
+          </form>`;
+        } else if (type === 'holding') {
+          const ex = extra ? (state.holdings || []).find((x) => x.id === extra) : null;
+          h = `${head(ex ? `Edit ${esc(ex.ticker)}` : 'Add Stock or ETF')}<form id="fHold" data-edit="${ex ? ex.id : ''}" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2"><input name="ticker" required value="${ex ? esc(ex.ticker) : ''}" placeholder="VOO, AAPL" class="field uppercase font-semibold"/><select name="brokerage" class="field">${BROKERAGES.map((b) => `<option ${(ex?.brokerage || 'Vanguard') === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
+            <input name="name" value="${ex ? esc(ex.name) : ''}" placeholder="Fund or company name" class="field"/>
+            <div class="grid grid-cols-3 gap-2"><input name="shares" type="number" step="0.0001" value="${ex ? ex.shares : ''}" required placeholder="Shares" class="field num"/><input name="avgCost" type="number" step="0.01" value="${ex ? ex.avgCost : ''}" required placeholder="Avg cost" class="field num"/><input name="price" type="number" step="0.01" value="${ex ? ex.price : ''}" required placeholder="Price" class="field num"/></div>
+            <button type="submit" class="btn-primary w-full py-2.5">Save Holding</button>
+          </form>`;
+        } else if (type === 'asset') {
+          h = `${head('Add Account')}<form id="fAst" class="space-y-3">
+            <input name="name" required placeholder="Account name" class="field"/>
+            <div class="grid grid-cols-2 gap-2"><input name="value" type="number" min="0" required placeholder="Balance $" class="field num"/><select name="type" class="field"><option>Cash</option><option>Retirement</option><option>Investments</option><option>Property</option></select></div>
+            <button type="submit" class="btn-primary w-full py-2.5">Add Account</button>
+          </form>`;
+        } else if (type === 'connect') {
+          h = `${head('Connect Banks & Brokerages', backendInfo.connected ? 'Encrypted Luma backend active.' : 'Import CSV/OFX right here, or run luma-finance server for live SimpleFIN & Plaid.')}<div class="space-y-4">
+            <div class="divide-y" style="border-color: var(--line);">${(state.connections || []).map((c) => `<div class="py-2 flex justify-between text-xs"><span><strong>${esc(c.institution)}</strong> <span class="muted">· ${(c.accounts || []).join(', ')}</span></span><button type="button" data-del-c="${c.id}" class="muted cursor-pointer">×</button></div>`).join('')}</div>
+            <form id="fSF" class="flex gap-2"><input name="setupToken" placeholder="Paste SimpleFIN Setup Token..." required class="field py-2 text-xs flex-1"/><button type="submit" class="btn-primary py-2 text-xs">Link</button></form>
+            <div class="flex items-center justify-between text-xs pt-2 border-t" style="border-color: var(--line);"><span>Vanguard / Morgan Stanley / Chase CSV or OFX</span><label class="btn-ghost py-1.5 cursor-pointer">Upload<input id="inStmt" type="file" accept=".csv,.ofx,.qfx" class="hidden"/></label></div>
+            <div class="grid grid-cols-2 gap-1.5">${INSTITUTIONS.map((i) => `<button type="button" data-q-inst="${esc(i.name)}" class="btn-ghost py-1.5 text-xs text-left px-3">${esc(i.name)}</button>`).join('')}</div>
+          </div>`;
+        } else if (type === 'data') {
+          h = `${head('Backup & Workspace')}<div class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2"><button type="button" id="bExJ" class="btn-ghost py-2 text-xs">Export JSON</button><label class="btn-ghost py-2 text-xs text-center cursor-pointer">Import JSON<input id="inJ" type="file" accept=".json" class="hidden"/></label></div>
+            <div class="grid grid-cols-2 gap-2"><button type="button" id="bFresh" class="btn-ghost py-2 text-xs" style="color: var(--neg);">Start Fresh</button><button type="button" id="bSample" class="btn-ghost py-2 text-xs">Load Sample</button></div>
+          </div>`;
+        } else if (type === 'budgetEdit' && extra) {
+          h = `${head(`Budget: ${esc(extra)}`)}<form id="fBud" data-cat="${esc(extra)}" class="space-y-3"><input name="cap" type="number" min="0" value="${state.budgets[extra] || 0}" required class="field num"/><button type="submit" class="btn-primary w-full py-2.5">Save</button></form>`;
+        } else if (type === 'goalContrib' && extra) {
+          h = `${head('Add to Goal')}<form id="fGC" data-id="${extra}" class="space-y-3"><input name="amount" type="number" min="1" value="250" required class="field num"/><button type="submit" class="btn-primary w-full py-2.5">Contribute</button></form>`;
+        } else if (type === 'debtPay' && extra) {
+          h = `${head('Log Debt Payment')}<form id="fDP" data-id="${extra}" class="space-y-3"><input name="amount" type="number" min="1" value="200" required class="field num"/><button type="submit" class="btn-primary w-full py-2.5">Apply</button></form>`;
+        }
+        dlg.innerHTML = h;
+        root.classList.remove('hidden'); root.classList.add('flex');
+        bindModalEvents();
+      }
+
+      function closeModal() { document.getElementById('modalRoot').classList.add('hidden'); document.getElementById('modalRoot').classList.remove('flex'); }
+      let tTimer = null;
+      function showToast(m) {
+        const r = document.getElementById('toastRoot'); document.getElementById('toastText').textContent = m;
+        r.classList.remove('opacity-0'); r.classList.add('opacity-100');
+        clearTimeout(tTimer); tTimer = setTimeout(() => { r.classList.add('opacity-0'); r.classList.remove('opacity-100'); }, 2500);
+      }
+
+      function bindModalEvents() {
+        const mc = document.getElementById('mClose'); if (mc) mc.onclick = closeModal;
+        document.querySelectorAll('#modalDialog [data-open-modal]').forEach((b) => { b.onclick = () => openModal(b.dataset.openModal); });
+
+        // Auth modal events (Email + Password & Google Sign-In)
+        const bTabAuth = document.getElementById('btnToggleAuthTab');
+        if (bTabAuth) bTabAuth.onclick = () => { authModalTab = authModalTab === 'signup' ? 'signin' : 'signup'; openModal('auth'); };
+
+        const bSO = document.getElementById('btnSignOut');
+        if (bSO) bSO.onclick = async () => {
+          if (backendInfo.connected) { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
+          saveLocalSession(null);
+          state = loadState();
+          closeModal(); render(); showToast('Signed out');
+        };
+
+        const bG = document.getElementById('btnGoogleAuth');
+        if (bG) {
+          // If live Google Identity Services SDK + GOOGLE_CLIENT_ID are configured on server, render real Google button
+          if (backendInfo.connected && backendInfo.googleClientId && window.google?.accounts?.id) {
+            window.google.accounts.id.initialize({
+              client_id: backendInfo.googleClientId,
+              callback: async (resp) => {
+                const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+                const d = await r.json();
+                if (r.ok && d.user) {
+                  saveLocalSession(d.user);
+                  if (d.hasData && d.state) state = { ...createEmptyState(), ...d.state, payProfile: { ...createEmptyState().payProfile, ...(d.state.payProfile || {}) } };
+                  else state = loadState();
+                  closeModal(); render(); showToast(`Signed in as ${d.user.name}`);
+                } else showToast(d.error || 'Google Sign-In failed');
+              }
+            });
+            window.google.accounts.id.renderButton(document.getElementById('googleBtnSlot'), { theme: state.uiMode === 'dark' ? 'filled_black' : 'outline', size: 'large', width: 340, shape: 'pill' });
+          } else {
+            bG.onclick = () => {
+              const form = document.getElementById('fGoogleLocal');
+              if (form) form.classList.toggle('hidden');
+            };
+          }
+        }
+
+        const fGL = document.getElementById('fGoogleLocal');
+        if (fGL) fGL.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fGL);
+          const email = String(fd.get('email') || '').trim().toLowerCase();
+          const name = String(fd.get('name') || '').trim() || email.split('@')[0];
+          saveLocalSession({ id: `g-${email}`, email, name, provider: 'google' });
+          state = loadState();
+          saveState();
+          closeModal(); render();
+          showToast(`Signed in with Google (${email})`);
+        };
+
+        const fEA = document.getElementById('fEmailAuth');
+        if (fEA) fEA.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(fEA);
+          const email = String(fd.get('email') || '').trim().toLowerCase();
+          const password = String(fd.get('password') || '');
+          const name = String(fd.get('name') || '').trim() || email.split('@')[0];
+          const isReg = authModalTab === 'signup';
+
+          if (backendInfo.connected) {
+            try {
+              const r = await fetch(isReg ? '/api/auth/register' : '/api/auth/login', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password, name })
+              });
+              const d = await r.json();
+              if (!r.ok) return showToast(d.error || 'Authentication failed');
+              saveLocalSession(d.user);
+              if (d.hasData && d.state) state = { ...createEmptyState(), ...d.state, payProfile: { ...createEmptyState().payProfile, ...(d.state.payProfile || {}) } };
+              else { state = loadState(); saveState(); }
+              closeModal(); render();
+              return showToast(`Welcome, ${d.user.name}!`);
+            } catch {
+              return showToast('Server auth unreachable');
+            }
+          }
+
+          // Local multi-account auth (works immediately in browser preview!)
+          const accounts = readLocalAccounts();
+          const hash = await hashSecretLocal(email, password);
+          if (isReg) {
+            if (accounts.some((a) => a.email === email)) return showToast('Account already exists — try Sign In');
+            const user = { id: uid('usr'), email, name, provider: 'email', hash };
+            accounts.push(user);
+            writeLocalAccounts(accounts);
+            saveLocalSession({ id: user.id, email: user.email, name: user.name, provider: 'email' });
+            state = loadState();
+            saveState();
+            closeModal(); render();
+            showToast(`Account created for ${email}`);
+          } else {
+            const found = accounts.find((a) => a.email === email);
+            if (!found || found.hash !== hash) return showToast('Invalid email or password (or create an account first)');
+            saveLocalSession({ id: found.id, email: found.email, name: found.name, provider: 'email' });
+            state = loadState();
+            closeModal(); render();
+            showToast(`Welcome back, ${found.name}!`);
+          }
+        };
+
+        const fb = document.getElementById('fBonus');
+        if (fb) fb.onsubmit = (e) => { e.preventDefault(); const fd = new FormData(fb); state.payProfile.bonuses.push({ id: uid('bon'), name: String(fd.get('name')).trim(), grossAmount: parseFloat(fd.get('grossAmount')) || 0, payDate: fd.get('payDate'), recurrence: fd.get('recurrence'), taxMode: fd.get('taxMode'), customTaxRate: parseFloat(fd.get('customTaxRate')) || 30 }); state.isSample = false; activeTab = 'pay'; subTabs.pay = 'bonuses'; saveState(); closeModal(); render(); showToast('Bonus scheduled'); };
+
+        const fcp = document.getElementById('fCP');
+        if (fcp) fcp.onsubmit = (e) => { e.preventDefault(); const fd = new FormData(fcp); state.payProfile.customItems.push({ id: uid('cp'), name: String(fd.get('name')).trim(), kind: fd.get('kind'), mode: fd.get('mode'), value: parseFloat(fd.get('value')) || 0 }); state.isSample = false; activeTab = 'pay'; subTabs.pay = 'custom'; saveState(); closeModal(); render(); showToast('Added to paycheck'); };
+
+        const fs = document.getElementById('fStub');
+        if (fs) fs.onsubmit = (e) => { e.preventDefault(); const fd = new FormData(fs); const g = parseFloat(fd.get('gross')) || 0, n = parseFloat(fd.get('net')) || 0, f = parseFloat(fd.get('fedTax')) || 0, st = parseFloat(fd.get('stateTax')) || 0, fi = parseFloat(fd.get('fica')) || 0; state.payProfile.stubs.push({ id: uid('st'), filename: String(fd.get('filename')).trim(), payDate: fd.get('payDate'), gross: g, net: n, fedTax: f, stateTax: st, fica: fi, deductions: Math.max(0, g - n - f - st - fi) }); if (!state.payProfile.grossPerPaycheck && g) state.payProfile.grossPerPaycheck = g; state.isSample = false; activeTab = 'pay'; subTabs.pay = 'stubs'; saveState(); closeModal(); render(); showToast('Pay stub remembered & calibrated'); };
+
+        const ftx = document.getElementById('fTx');
+        if (ftx) ftx.onsubmit = (e) => { e.preventDefault(); const fd = new FormData(ftx), cat = fd.get('category'); state.transactions.push({ id: uid('tx'), title: String(fd.get('title')).trim(), amount: parseFloat(fd.get('amount')) || 0, type: fd.get('type'), category: cat, bucket: getCat(cat).bucket, date: fd.get('date') }); state.isSample = false; saveState(); closeModal(); render(); showToast('Saved'); };
+
+        const frec = document.getElementById('fRec');
+        if (frec) frec.onsubmit = (e) => {
+          e.preventDefault(); const fd = new FormData(frec);
+          const isSub = fd.get('isSubscription') === 'on';
+          state.recurring.push({
+            id: uid('rec'), name: String(fd.get('name')).trim(), amount: parseFloat(fd.get('amount')) || 0,
+            dueDay: parseInt(fd.get('dueDay'), 10) || 1, frequency: fd.get('frequency') || 'monthly',
+            category: isSub ? 'Subscriptions' : 'Utilities & Bills', isSubscription: isSub,
+            subGroup: fd.get('subGroup') || 'Other', usage: fd.get('usage') || 'Weekly', verdict: fd.get('verdict') || 'need',
+            paidThisMonth: false
+          });
+          state.isSample = false; activeTab = 'spending'; subTabs.spending = isSub ? 'subs' : 'bills';
+          saveState(); closeModal(); render(); showToast(isSub ? 'Subscription added to analyzer' : 'Bill added');
+        };
+
+        const fg = document.getElementById('fGoal');
+        if (fg) fg.onsubmit = (e) => { e.preventDefault(); const fd = new FormData(fg); state.goals.push({ id: uid('g'), name: String(fd.get('name')).trim(), targetAmount: parseFloat(fd.get('targetAmount')) || 0, currentAmount: parseFloat(fd.get('currentAmount')) || 0, monthlyContribution: parseFloat(fd.get('monthlyContribution')) || 0, apy: parseFloat(fd.get('apy')) || 0, whatIfBoost: 0 }); saveState(); closeModal(); render(); };
+
+        const fd = document.getElementById('fDebt');
+        if (fd) fd.onsubmit = (e) => { e.preventDefault(); const f = new FormData(fd); state.debts.push({ id: uid('d'), name: String(f.get('name')).trim(), balance: parseFloat(f.get('balance')) || 0, apr: parseFloat(f.get('apr')) || 0, minPayment: parseFloat(f.get('minPayment')) || 0 }); saveState(); closeModal(); render(); };
+
+        const fh = document.getElementById('fHold');
+        if (fh) fh.onsubmit = (e) => { e.preventDefault(); const f = new FormData(fh), ed = fh.dataset.edit; const p = { ticker: String(f.get('ticker')).trim().toUpperCase(), brokerage: f.get('brokerage'), name: String(f.get('name')).trim() || String(f.get('ticker')).toUpperCase(), shares: parseFloat(f.get('shares')) || 0, avgCost: parseFloat(f.get('avgCost')) || 0, price: parseFloat(f.get('price')) || 0 }; if (ed) { const t = state.holdings.find((x) => x.id === ed); if (t) Object.assign(t, p); } else state.holdings.push({ id: uid('h'), ...p, dayChangePct: 0, divYield: 0 }); activeTab = 'wealth'; subTabs.wealth = 'stocks'; saveState(); closeModal(); render(); };
+
+        const fa = document.getElementById('fAst');
+        if (fa) fa.onsubmit = (e) => { e.preventDefault(); const f = new FormData(fa); state.assets.push({ id: uid('a'), name: String(f.get('name')).trim(), value: parseFloat(f.get('value')) || 0, type: f.get('type') }); saveState(); closeModal(); render(); };
+
+        const fbud = document.getElementById('fBud'); if (fbud) fbud.onsubmit = (e) => { e.preventDefault(); state.budgets[fbud.dataset.cat] = parseFloat(new FormData(fbud).get('cap')) || 0; saveState(); closeModal(); render(); };
+        const fgc = document.getElementById('fGC'); if (fgc) fgc.onsubmit = (e) => { e.preventDefault(); const g = state.goals.find((x) => x.id === fgc.dataset.id); if (g) g.currentAmount += parseFloat(new FormData(fgc).get('amount')) || 0; saveState(); closeModal(); render(); };
+        const fdp = document.getElementById('fDP'); if (fdp) fdp.onsubmit = (e) => { e.preventDefault(); const d = state.debts.find((x) => x.id === fdp.dataset.id); if (d) { d.balance = Math.max(0, d.balance - (parseFloat(new FormData(fdp).get('amount')) || 0)); if (d.balance <= 0.01) state.debts = state.debts.filter((x) => x.id !== d.id); } saveState(); closeModal(); render(); };
+
+        const fsf = document.getElementById('fSF');
+        if (fsf) fsf.onsubmit = async (e) => { e.preventDefault(); if (!backendInfo.connected) return showToast('Start luma-finance backend to link live SimpleFIN'); const r = await fetch('/api/simplefin/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setupToken: new FormData(fsf).get('setupToken') }) }); const d = await r.json(); if (r.ok && d.state) { state = { ...createEmptyState(), ...d.state }; saveState(); closeModal(); render(); showToast('SimpleFIN synced'); } else showToast(d.error || 'Failed'); };
+
+        const ins = document.getElementById('inStmt');
+        if (ins) ins.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const txt = String(r.result || ''); if (/<OFX>|<STMTTRN>/i.test(txt)) { const b = txt.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || []; b.forEach((x) => { const amt = parseFloat((x.match(/<TRNAMT>([^<\r\n]+)/i) || [])[1] || '0'); const nm = (x.match(/<NAME>([^<\r\n]+)/i) || [])[1]?.trim(); if (nm && amt) state.transactions.push({ id: uid('tx'), title: nm, amount: Math.abs(amt), type: amt > 0 ? 'income' : 'expense', category: 'Other', bucket: 'Wants', date: dateOffset(0) }); }); saveState(); closeModal(); render(); showToast('Imported OFX statement'); } else { const lines = txt.split(/\r?\n/).filter(Boolean); const hi = lines.findIndex((l) => /symbol|ticker/i.test(l) && /shares|quantity|qty/i.test(l)); if (hi >= 0) { const hdr = lines[hi].toLowerCase().split(','); const iS = hdr.findIndex((x) => /symbol|ticker/.test(x)), iQ = hdr.findIndex((x) => /shares|quantity|qty/.test(x)), iP = hdr.findIndex((x) => /price/.test(x)); const br = /vanguard/i.test(txt + f.name) ? 'Vanguard' : /morgan/i.test(txt + f.name) ? 'Morgan Stanley' : 'Other'; for (let i = hi + 1; i < lines.length; i++) { const c = lines[i].split(',').map((z) => z.replace(/"/g, '').trim()); const tk = (c[iS] || '').toUpperCase(), sh = parseFloat((c[iQ] || '').replace(/[^0-9.-]/g, '')) || 0, pr = iP >= 0 ? (parseFloat((c[iP] || '').replace(/[^0-9.-]/g, '')) || 100) : 100; if (tk && sh > 0) state.holdings.push({ id: uid('h'), ticker: tk, name: tk, brokerage: br, shares: sh, avgCost: pr, price: pr, dayChangePct: 0, divYield: 0 }); } activeTab = 'wealth'; subTabs.wealth = 'stocks'; saveState(); closeModal(); render(); showToast(`Imported ${br} holdings`); } else showToast('Could not parse statement CSV'); } }; r.readAsText(f); };
+
+        document.querySelectorAll('[data-q-inst]').forEach((b) => { b.onclick = () => { state.connections.push({ id: uid('c'), institution: b.dataset.qInst, provider: 'Tracked', accounts: ['Primary'] }); saveState(); openModal('connect'); }; });
+        document.querySelectorAll('[data-del-c]').forEach((b) => { b.onclick = () => { state.connections = state.connections.filter((c) => c.id !== b.dataset.delC); saveState(); openModal('connect'); }; });
+        const bej = document.getElementById('bExJ'); if (bej) bej.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })); a.download = 'luma-backup.json'; a.click(); };
+        const inj = document.getElementById('inJ'); if (inj) inj.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = { ...createEmptyState(), ...JSON.parse(r.result), isSample: false }; saveState(); closeModal(); render(); showToast('Restored'); } catch { showToast('Invalid file'); } }; r.readAsText(f); };
+        const bfr = document.getElementById('bFresh'); if (bfr) bfr.onclick = () => { state = createEmptyState(); saveState(); closeModal(); render(); showToast('Started fresh'); };
+        const bsa = document.getElementById('bSample'); if (bsa) bsa.onclick = () => { state = createSampleState(); saveState(); closeModal(); render(); showToast('Loaded sample'); };
+      }
+
+      function applyTheme() {
+        const sh = document.getElementById('appShell');
+        sh.dataset.style = 'copilot';
+        sh.dataset.font = 'rounded';
+        sh.dataset.mode = state.uiMode || 'light';
+
+        const isDark = sh.dataset.mode === 'dark';
+        const lbl = document.getElementById('modeLabelDesktop');
+        const ic = document.getElementById('modeIconDesktop');
+        const mob = document.getElementById('btnModeMobile');
+        const sunSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>';
+        const moonSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+        if (lbl) lbl.textContent = isDark ? 'Dark Mode' : 'Light Mode';
+        if (ic) ic.innerHTML = isDark ? moonSvg : sunSvg;
+        if (mob) mob.textContent = isDark ? '☀' : '☾';
+
+        // Update account profile chips
+        const av = document.getElementById('authAvatarDesktop');
+        const nm = document.getElementById('authNameDesktop');
+        const sb = document.getElementById('authSubDesktop');
+        const mb = document.getElementById('btnAuthMobile');
+        if (currentUser) {
+          const initial = (currentUser.name || currentUser.email || 'U')[0].toUpperCase();
+          if (av) av.textContent = initial;
+          if (nm) nm.textContent = currentUser.name || currentUser.email;
+          if (sb) sb.textContent = currentUser.email;
+          if (mb) mb.textContent = initial;
+        } else {
+          if (av) av.textContent = '?';
+          if (nm) nm.textContent = 'Sign in';
+          if (sb) sb.textContent = 'Email or Google';
+          if (mb) mb.textContent = 'Sign in';
+        }
+      }
+
+      function bindMainEvents() {
+        document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { activeTab = b.dataset.tab; render(); window.scrollTo({ top: 0 }); }; });
+        document.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => { activeTab = b.dataset.jump; render(); }; });
+        document.querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => { const [k, v] = b.dataset.sub.split(':'); subTabs[k] = v; render(); }; });
+        document.querySelectorAll('[data-open-modal]').forEach((b) => { b.onclick = () => openModal(b.dataset.openModal); });
+        document.querySelectorAll('[data-range]').forEach((b) => { b.onclick = () => { state.sparkRange = b.dataset.range; saveState(); render(); }; });
+
+        const aff = document.getElementById('affordInput');
+        if (aff) aff.oninput = () => { affordPrice = parseFloat(aff.value) || 0; render(); const r = document.getElementById('affordInput'); if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); } };
+        document.querySelectorAll('[data-aff]').forEach((b) => { b.onclick = () => { affordPrice = Number(b.dataset.aff); render(); }; });
+
+        const ps = document.getElementById('payStateSelect'); if (ps) ps.onchange = () => { state.payProfile.stateCode = ps.value; saveState(); render(); showToast(`State: ${ps.value}`); };
+        const pg = document.getElementById('payGrossInput'); if (pg) pg.onchange = () => { state.payProfile.grossPerPaycheck = Math.max(0, parseFloat(pg.value) || 0); state.isSample = false; saveState(); render(); };
+        const pf = document.getElementById('payFreqSelect'); if (pf) pf.onchange = () => { state.payProfile.payFrequency = pf.value; saveState(); render(); };
+        const pfi = document.getElementById('payFilingSelect'); if (pfi) pfi.onchange = () => { state.payProfile.filingStatus = pfi.value; saveState(); render(); };
+        document.querySelectorAll('[data-del-bonus]').forEach((b) => { b.onclick = () => { state.payProfile.bonuses = state.payProfile.bonuses.filter((x) => x.id !== b.dataset.delBonus); saveState(); render(); }; });
+        document.querySelectorAll('[data-del-cp]').forEach((b) => { b.onclick = () => { state.payProfile.customItems = state.payProfile.customItems.filter((x) => x.id !== b.dataset.delCp); saveState(); render(); }; });
+        document.querySelectorAll('[data-del-stub]').forEach((b) => { b.onclick = () => { state.payProfile.stubs = state.payProfile.stubs.filter((x) => x.id !== b.dataset.delStub); saveState(); render(); }; });
+
+        const ins = document.getElementById('inputPayStubFile');
+        if (ins) ins.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => openModal('paystubManual', parseStubFile(String(r.result || ''), f.name)); r.readAsText(f); };
+
+        // Subscriptions Analyzer controls
+        document.querySelectorAll('[data-sub-usage]').forEach((sel) => {
+          sel.onchange = () => {
+            const item = state.recurring.find((r) => r.id === sel.dataset.subUsage);
+            if (!item) return;
+            item.usage = sel.value;
+            if (sel.value === 'Unused') item.verdict = 'cut';
+            else if (sel.value === 'Rarely' && item.verdict === 'need') item.verdict = 'maybe';
+            saveState(); render();
+          };
+        });
+        document.querySelectorAll('[data-sub-verdict]').forEach((btn) => {
+          btn.onclick = () => {
+            const [id, v] = btn.dataset.subVerdict.split(':');
+            const item = state.recurring.find((r) => r.id === id);
+            if (item) { item.verdict = v; saveState(); render(); }
+          };
+        });
+        const bCut = document.getElementById('btnApplySubCuts');
+        if (bCut) bCut.onclick = () => {
+          const cutList = state.recurring.filter((r) => r.isSubscription && r.verdict === 'cut');
+          const savedYr = cutList.reduce((a, r) => a + normMo(r.amount, r.frequency) * 12, 0);
+          state.recurring = state.recurring.filter((r) => !(r.isSubscription && r.verdict === 'cut'));
+          saveState(); render();
+          showToast(`Removed ${cutList.length} subscription(s) — saving ${fmtMoney(savedYr)}/yr!`);
+        };
+
+        document.querySelectorAll('[data-edit-budget]').forEach((b) => { b.onclick = () => openModal('budgetEdit', b.dataset.editBudget); });
+        const txs = document.getElementById('txSearchInput'); if (txs) txs.oninput = () => { txSearch = txs.value; render(); const r = document.getElementById('txSearchInput'); if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); } };
+        document.querySelectorAll('[data-del-tx]').forEach((b) => { b.onclick = () => { state.transactions = state.transactions.filter((t) => t.id !== b.dataset.delTx); saveState(); render(); }; });
+        document.querySelectorAll('[data-pay-bill]').forEach((b) => { b.onclick = () => { const r = state.recurring.find((x) => x.id === b.dataset.payBill); if (r) { r.paidThisMonth = true; state.transactions.push({ id: uid('tx'), title: r.name, amount: r.amount, type: 'expense', category: r.category, bucket: getCat(r.category).bucket, date: dateOffset(0) }); saveState(); render(); } }; });
+        document.querySelectorAll('[data-del-bill]').forEach((b) => { b.onclick = () => { state.recurring = state.recurring.filter((x) => x.id !== b.dataset.delBill); saveState(); render(); }; });
+
+        document.querySelectorAll('[data-goal-slider]').forEach((sl) => {
+          sl.oninput = () => {
+            const g = state.goals.find((x) => x.id === sl.dataset.goalSlider); if (!g) return;
+            g.whatIfBoost = Number(sl.value);
+            const pr = projectGoal(g, g.whatIfBoost);
+            const ed = document.getElementById(`gd-${g.id}`), eb = document.getElementById(`gb-${g.id}`);
+            if (ed) ed.textContent = addMonthsLabel(pr.months);
+            if (eb) eb.textContent = `+${fmtMoney(g.whatIfBoost)}`;
+            saveState();
+          };
+        });
+        document.querySelectorAll('[data-contrib-goal]').forEach((b) => { b.onclick = () => openModal('goalContrib', b.dataset.contribGoal); });
+        document.querySelectorAll('[data-del-goal]').forEach((b) => { b.onclick = () => { state.goals = state.goals.filter((g) => g.id !== b.dataset.delGoal); saveState(); render(); }; });
+        document.querySelectorAll('[data-debt-strat]').forEach((b) => { b.onclick = () => { state.debtStrategy = b.dataset.debtStrat; saveState(); render(); }; });
+        const dsl = document.getElementById('debtExtraSlider');
+        if (dsl) dsl.oninput = () => { state.debtExtraMonthly = Number(dsl.value); const l = document.getElementById('debtExtraLbl'), d = document.getElementById('debtDynamic'); if (l) l.textContent = `+${fmtMoney(state.debtExtraMonthly)}/mo`; if (d) d.innerHTML = renderDebtBlock(); saveState(); };
+        document.querySelectorAll('[data-pay-debt]').forEach((b) => { b.onclick = () => openModal('debtPay', b.dataset.payDebt); });
+        document.querySelectorAll('[data-del-debt]').forEach((b) => { b.onclick = () => { state.debts = state.debts.filter((d) => d.id !== b.dataset.delDebt); saveState(); render(); }; });
+
+        document.querySelectorAll('[data-broker]').forEach((b) => { b.onclick = () => { stockBrokerFilter = b.dataset.broker; render(); }; });
+        const rq = document.getElementById('btnRefreshQuotes');
+        if (rq) rq.onclick = async () => {
+          if (backendInfo.connected) {
+            try {
+              const r = await fetch(`/api/quotes?symbols=${encodeURIComponent(state.holdings.map((h) => h.ticker).join(','))}`);
+              const d = await r.json();
+              if (r.ok && d.quotes) { state.holdings.forEach((h) => { const q = d.quotes[h.ticker.toUpperCase()]; if (q?.price) h.price = Number(q.price.toFixed(2)); }); saveState(); render(); return showToast('Live quotes updated'); }
+            } catch {}
+          }
+          state.holdings.forEach((h) => { h.price = Number((h.price * (1 + (Math.random() - 0.47) * 0.008)).toFixed(2)); });
+          saveState(); render(); showToast('Prices refreshed');
+        };
+        document.querySelectorAll('[data-edit-h]').forEach((b) => { b.onclick = () => openModal('holding', b.dataset.editH); });
+        document.querySelectorAll('[data-del-h]').forEach((b) => { b.onclick = () => { state.holdings = state.holdings.filter((h) => h.id !== b.dataset.delH); saveState(); render(); }; });
+
+        const upNW = () => {
+          const n = projNW();
+          const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+          set('nwTitle', `In ${state.nwHorizonYears} Years`); set('nwVal', fmtCompact(n.end.netWorth));
+          set('nwHL', `${state.nwHorizonYears} yrs`); set('nwIL', fmtMoney(state.nwMonthlyInvest)); set('nwRL', `${state.nwReturnRate}%`);
+          const c = document.getElementById('nwChart');
+          if (c) c.innerHTML = renderLineChartSVG(n.pts.map((p) => ({ x: p.year, y: p.netWorth })), n.pts.map((p) => ({ x: p.year, y: p.contrib })), state.nwHorizonYears, Math.max(10000, ...n.pts.map((p) => p.netWorth)), 'var(--pos)', 'var(--muted)', (y) => y === 0 ? 'Now' : `Yr ${y}`);
+          saveState();
+        };
+        const nh = document.getElementById('nwHS'); if (nh) nh.oninput = () => { state.nwHorizonYears = Number(nh.value); upNW(); };
+        const ni = document.getElementById('nwIS'); if (ni) ni.oninput = () => { state.nwMonthlyInvest = Number(ni.value); upNW(); };
+        const nr = document.getElementById('nwRS'); if (nr) nr.oninput = () => { state.nwReturnRate = Number(nr.value); upNW(); };
+      }
+
+      function render() {
+        applyTheme();
+        const curTab = TABS.find((t) => t.id === activeTab) || TABS[0];
+        document.getElementById('pageTitle').textContent = curTab.title;
+        document.getElementById('sampleTagDesktop').classList.toggle('hidden', !state.isSample);
+
+        document.getElementById('sidebarNav').innerHTML = TABS.map((t) => `
+          <button type="button" data-tab="${t.id}" class="sidebar-link ${activeTab === t.id ? 'active' : ''}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>
+            <span>${t.label}</span>
+          </button>
+        `).join('');
+
+        document.getElementById('mobileBottomNav').innerHTML = TABS.map((t) => `
+          <button type="button" data-tab="${t.id}" class="flex flex-col items-center gap-0.5 py-1 px-2 cursor-pointer"
+                  style="color: ${activeTab === t.id ? 'var(--accent)' : 'var(--muted)'};">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>
+            <span class="text-xs font-medium">${t.label}</span>
+          </button>
+        `).join('');
+
+        const s = computeSummary();
+        const m = document.getElementById('appMain');
+        if (activeTab === 'home') m.innerHTML = renderHome(s);
+        else if (activeTab === 'pay') m.innerHTML = renderPay(s);
+        else if (activeTab === 'spending') m.innerHTML = renderSpending(s);
+        else if (activeTab === 'plan') m.innerHTML = renderPlan(s);
+        else if (activeTab === 'wealth') m.innerHTML = renderWealth(s);
+        bindMainEvents();
+      }
+
+      // Global Sidebar & Mobile Controls
+      const toggleMode = () => { state.uiMode = state.uiMode === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); };
+      document.getElementById('btnAuthDesktop').onclick = () => openModal('auth');
+      document.getElementById('btnAuthMobile').onclick = () => openModal('auth');
+      document.getElementById('btnModeDesktop').onclick = toggleMode;
+      document.getElementById('btnModeMobile').onclick = toggleMode;
+      document.getElementById('btnConnectDesktop').onclick = () => openModal('connect');
+      document.getElementById('btnDataDesktop').onclick = () => openModal('data');
+      document.getElementById('btnAddDesktop').onclick = () => openModal('quickAdd');
+      document.getElementById('btnConnectMobile').onclick = () => openModal('connect');
+      document.getElementById('btnAddMobile').onclick = () => openModal('quickAdd');
+      document.getElementById('modalRoot').onclick = (e) => { if (e.target.id === 'modalRoot') closeModal(); };
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+      render();
+      probeBackend();
+    })();
+  </script>
+</body>
+</html>
