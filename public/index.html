@@ -298,7 +298,10 @@
     <!-- Full-Screen Auth Gate (blocks app access until signed in) -->
     <div id="authGate" class="min-h-screen flex flex-col"></div>
 
-    <!-- Authenticated App Workspace (hidden until signed in) -->
+    <!-- Full-Screen Real Bank Connection Onboarding (runs right after account creation) -->
+    <div id="onboardingGate" class="hidden min-h-screen flex-col"></div>
+
+    <!-- Authenticated App Workspace (hidden until signed in & onboarding complete) -->
     <div id="appWorkspace" class="hidden min-h-screen">
       <!-- Desktop Clean Left Sidebar (Copilot style) -->
       <aside class="hidden md:flex flex-col justify-between w-[232px] shrink-0 border-r px-3.5 py-5 sticky top-0 h-screen"
@@ -310,7 +313,6 @@
               <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
               <span class="display-font text-lg font-bold tracking-tight">Luma</span>
             </div>
-            <span id="sampleTagDesktop" class="hidden text-xs muted">Demo</span>
           </div>
 
           <!-- Primary Nav -->
@@ -465,110 +467,10 @@
       const getCurrentMonthKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
       const dateOffset = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
 
-      function createSampleState() {
-        const cm = getCurrentMonthKey();
-        const mk = (day) => {
-          const t = new Date();
-          const max = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-          return `${cm}-${String(Math.max(1, Math.min(day, Math.min(t.getDate(), max)))).padStart(2, '0')}`;
-        };
-        return {
-          isSample: true,
-          uiStyle: 'copilot',
-          uiMode: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
-          uiFont: 'rounded',
-          sparkRange: '6M',
-          currency: '$',
-          splitRule: { needs: 50, wants: 30, savings: 20 },
-          debtStrategy: 'avalanche',
-          debtExtraMonthly: 250,
-          nwHorizonYears: 15,
-          nwMonthlyInvest: 750,
-          nwReturnRate: 7.5,
-          nwInflationAdj: true,
-          payProfile: {
-            stateCode: 'CA',
-            filingStatus: 'single',
-            payFrequency: 'biweekly',
-            grossPerPaycheck: 3850,
-            nextPayDate: dateOffset(6),
-            customItems: [
-              { id: 'cp-1', name: '401(k) Traditional', kind: 'pretax', mode: 'percent', value: 6 },
-              { id: 'cp-2', name: 'Health + Dental Insurance', kind: 'pretax', mode: 'fixed', value: 115 },
-              { id: 'cp-3', name: 'HSA Contribution', kind: 'pretax', mode: 'fixed', value: 75 },
-              { id: 'cp-4', name: 'Remote Work Stipend', kind: 'addition_nontax', mode: 'fixed', value: 65 },
-              { id: 'cp-5', name: 'ESPP Stock Purchase', kind: 'posttax', mode: 'percent', value: 3 }
-            ],
-            bonuses: [
-              { id: 'bon-1', name: 'Year-End Performance Bonus', grossAmount: 6500, payDate: dateOffset(19), recurrence: 'annual', taxMode: 'supplemental', customTaxRate: 30 },
-              { id: 'bon-2', name: 'Q1 Project Milestone Bonus', grossAmount: 2200, payDate: dateOffset(96), recurrence: 'quarterly', taxMode: 'supplemental', customTaxRate: 30 }
-            ],
-            stubs: [
-              { id: 'st-1', filename: 'paystub_nov_01.pdf', payDate: dateOffset(-28), gross: 3850, net: 2498.40, fedTax: 518.20, stateTax: 274.50, fica: 294.52, deductions: 329.38 },
-              { id: 'st-2', filename: 'paystub_nov_15.pdf', payDate: dateOffset(-14), gross: 3915, net: 2539.10, fedTax: 527.10, stateTax: 280.10, fica: 299.50, deductions: 334.20 }
-            ]
-          },
-          extraIncomes: [
-            { id: 'inc-2', name: 'Freelance Design', amount: 550, frequency: 'monthly' },
-            { id: 'inc-3', name: 'HYSA & Dividends', amount: 115, frequency: 'monthly' }
-          ],
-          transactions: [
-            { id: 'tx-1', title: 'Apartment Rent', amount: 1850, type: 'expense', category: 'Housing', bucket: 'Needs', date: mk(1) },
-            { id: 'tx-2', title: "Trader Joe's", amount: 164.40, type: 'expense', category: 'Food & Dining', bucket: 'Needs', date: mk(3) },
-            { id: 'tx-3', title: 'Electric & Fiber', amount: 142.00, type: 'expense', category: 'Utilities & Bills', bucket: 'Needs', date: mk(5) },
-            { id: 'tx-4', title: 'Whole Foods Market', amount: 118.60, type: 'expense', category: 'Food & Dining', bucket: 'Needs', date: mk(8) },
-            { id: 'tx-5', title: 'Fuel & Transit', amount: 135.00, type: 'expense', category: 'Transportation', bucket: 'Needs', date: mk(9) },
-            { id: 'tx-6', title: 'Sushi Dinner', amount: 92.50, type: 'expense', category: 'Food & Dining', bucket: 'Wants', date: mk(11) },
-            { id: 'tx-7', title: 'Equinox / Gym', amount: 58.00, type: 'expense', category: 'Health & Wellness', bucket: 'Needs', date: mk(12) },
-            { id: 'tx-8', title: 'Apple One & Spotify', amount: 46.97, type: 'expense', category: 'Subscriptions', bucket: 'Wants', date: mk(14) },
-            { id: 'tx-9', title: 'Nike Running Shoes', amount: 148.00, type: 'expense', category: 'Shopping', bucket: 'Wants', date: mk(16) },
-            { id: 'tx-10', title: 'Concert Tickets', amount: 115.00, type: 'expense', category: 'Entertainment', bucket: 'Wants', date: mk(18) }
-          ],
-          budgets: { 'Housing': 1900, 'Food & Dining': 600, 'Utilities & Bills': 220, 'Transportation': 260, 'Health & Wellness': 120, 'Shopping': 250, 'Entertainment': 180, 'Subscriptions': 110 },
-          recurring: [
-            { id: 'rec-1', name: 'Apartment Rent', amount: 1850, frequency: 'monthly', dueDay: 1, category: 'Housing', isSubscription: false, paidThisMonth: true },
-            { id: 'rec-2', name: 'Fiber Internet', amount: 70, frequency: 'monthly', dueDay: 5, category: 'Utilities & Bills', isSubscription: false, paidThisMonth: true },
-            { id: 'rec-3', name: 'Auto Insurance', amount: 138, frequency: 'monthly', dueDay: 24, category: 'Transportation', isSubscription: false, paidThisMonth: false },
-            { id: 'rec-4', name: 'Apple One Family', amount: 25.95, frequency: 'monthly', dueDay: 14, category: 'Subscriptions', isSubscription: true, subGroup: 'Cloud & Media', usage: 'Daily', verdict: 'need', paidThisMonth: true },
-            { id: 'rec-5', name: 'Spotify Duo', amount: 16.99, frequency: 'monthly', dueDay: 18, category: 'Subscriptions', isSubscription: true, subGroup: 'Music & Audio', usage: 'Daily', verdict: 'need', paidThisMonth: true },
-            { id: 'rec-6', name: 'Streaming TV+', amount: 22.99, frequency: 'monthly', dueDay: 27, category: 'Subscriptions', isSubscription: true, subGroup: 'Streaming', usage: 'Rarely', verdict: 'cut', paidThisMonth: false },
-            { id: 'rec-7', name: 'Max / HBO Plan', amount: 16.99, frequency: 'monthly', dueDay: 21, category: 'Subscriptions', isSubscription: true, subGroup: 'Streaming', usage: 'Unused', verdict: 'cut', paidThisMonth: false },
-            { id: 'rec-8', name: 'AI Pro Workspace', amount: 20.00, frequency: 'monthly', dueDay: 28, category: 'Subscriptions', isSubscription: true, subGroup: 'Productivity', usage: 'Daily', verdict: 'need', paidThisMonth: false },
-            { id: 'rec-9', name: 'Prime Membership', amount: 139, frequency: 'yearly', dueDay: 12, category: 'Subscriptions', isSubscription: true, subGroup: 'Shopping', usage: 'Weekly', verdict: 'maybe', paidThisMonth: false }
-          ],
-          goals: [
-            { id: 'goal-1', name: 'Emergency Fund (6 mo)', targetAmount: 18000, currentAmount: 11200, monthlyContribution: 450, apy: 4.3, whatIfBoost: 0 },
-            { id: 'goal-2', name: 'Japan Autumn Trip', targetAmount: 5200, currentAmount: 2450, monthlyContribution: 220, apy: 4.0, whatIfBoost: 0 },
-            { id: 'goal-3', name: 'Home Down Payment', targetAmount: 45000, currentAmount: 14800, monthlyContribution: 600, apy: 6.5, whatIfBoost: 0 }
-          ],
-          debts: [
-            { id: 'debt-1', name: 'Chase Sapphire Card', balance: 4200, apr: 22.9, minPayment: 125 },
-            { id: 'debt-2', name: 'Auto Loan', balance: 11850, apr: 6.4, minPayment: 315 },
-            { id: 'debt-3', name: 'Federal Student Loan', balance: 14600, apr: 4.9, minPayment: 190 }
-          ],
-          assets: [
-            { id: 'ast-1', name: 'Chase Checking', value: 3850, type: 'Cash' },
-            { id: 'ast-2', name: 'High-Yield Savings', value: 13650, type: 'Cash' },
-            { id: 'ast-3', name: 'Employer 401(k)', value: 24500, type: 'Retirement' }
-          ],
-          holdings: [
-            { id: 'h-1', ticker: 'VOO', name: 'Vanguard S&P 500 ETF', brokerage: 'Vanguard', shares: 24, avgCost: 448.50, price: 542.80, dayChangePct: 0.64, divYield: 1.32 },
-            { id: 'h-2', ticker: 'VTI', name: 'Vanguard Total Stock', brokerage: 'Vanguard', shares: 38, avgCost: 235.10, price: 294.40, dayChangePct: 0.52, divYield: 1.36 },
-            { id: 'h-3', ticker: 'AAPL', name: 'Apple Inc.', brokerage: 'Morgan Stanley', shares: 22, avgCost: 182.40, price: 234.60, dayChangePct: 1.12, divYield: 0.44 },
-            { id: 'h-4', ticker: 'MSFT', name: 'Microsoft Corp.', brokerage: 'Morgan Stanley', shares: 11, avgCost: 374.00, price: 428.90, dayChangePct: 0.85, divYield: 0.72 },
-            { id: 'h-5', ticker: 'NVDA', name: 'NVIDIA Corp.', brokerage: 'Morgan Stanley', shares: 35, avgCost: 92.30, price: 138.20, dayChangePct: 1.94, divYield: 0.03 }
-          ],
-          connections: [
-            { id: 'c-1', institution: 'Vanguard', provider: 'Preview', accounts: ['Roth IRA ••4102', 'Brokerage ••8831'] },
-            { id: 'c-2', institution: 'Morgan Stanley', provider: 'Preview', accounts: ['Individual ••7719'] },
-            { id: 'c-3', institution: 'Chase', provider: 'Preview', accounts: ['Checking ••2094', 'Sapphire ••9912'] }
-          ]
-        };
-      }
-
       const ACCOUNTS_KEY = 'luma_local_accounts_v1';
       const SESSION_KEY = 'luma_local_session_v1';
       const MODE_KEY = 'luma_ui_mode_v1';
+      const BACKEND_URL_KEY = 'luma_backend_url_v1';
 
       function loadSavedMode() {
         try { return localStorage.getItem(MODE_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
@@ -576,10 +478,24 @@
       function saveSavedMode(mode) {
         try { localStorage.setItem(MODE_KEY, mode === 'dark' ? 'dark' : 'light'); } catch {}
       }
+      function getBackendBaseUrl() {
+        try { return (localStorage.getItem(BACKEND_URL_KEY) || '').trim().replace(/\/+$/, ''); } catch { return ''; }
+      }
+      function setBackendBaseUrl(url) {
+        const clean = String(url || '').trim().replace(/\/+$/, '');
+        try { if (clean) localStorage.setItem(BACKEND_URL_KEY, clean); else localStorage.removeItem(BACKEND_URL_KEY); } catch {}
+      }
+      function apiUrl(path) {
+        const base = getBackendBaseUrl();
+        return base ? `${base}${path}` : path;
+      }
+      function apiFetch(path, opts = {}) {
+        return fetch(apiUrl(path), { credentials: 'include', ...opts });
+      }
 
       function createEmptyState() {
         return {
-          isSample: false,
+          onboardingComplete: false,
           uiStyle: 'copilot',
           uiMode: loadSavedMode(),
           uiFont: 'rounded',
@@ -587,29 +503,38 @@
           currency: '$',
           splitRule: { needs: 50, wants: 30, savings: 20 },
           debtStrategy: 'avalanche',
-          debtExtraMonthly: 100,
+          debtExtraMonthly: 0,
           nwHorizonYears: 15,
           nwMonthlyInvest: 500,
           nwReturnRate: 7.0,
           nwInflationAdj: true,
-          payProfile: { stateCode: 'CA', filingStatus: 'single', payFrequency: 'biweekly', grossPerPaycheck: 0, nextPayDate: dateOffset(7), customItems: [], bonuses: [], stubs: [] },
-          extraIncomes: [], transactions: [],
-          budgets: { 'Housing': 1500, 'Food & Dining': 500, 'Utilities & Bills': 200, 'Transportation': 200, 'Health & Wellness': 100, 'Shopping': 200, 'Entertainment': 150, 'Subscriptions': 75 },
-          recurring: [], goals: [], debts: [], assets: [], holdings: [], connections: []
+          netWorthHistory: [],
+          payProfile: { stateCode: 'CA', filingStatus: 'single', payFrequency: 'biweekly', grossPerPaycheck: 0, nextPayDate: '', customItems: [], bonuses: [], stubs: [] },
+          extraIncomes: [],
+          transactions: [],
+          budgets: { 'Housing': 0, 'Food & Dining': 0, 'Utilities & Bills': 0, 'Transportation': 0, 'Health & Wellness': 0, 'Shopping': 0, 'Entertainment': 0, 'Subscriptions': 0 },
+          recurring: [],
+          goals: [],
+          debts: [],
+          assets: [],
+          holdings: [],
+          connections: []
         };
       }
 
-      let backendInfo = { connected: false, plaidConfigured: false, googleClientId: null };
+      let backendInfo = { connected: false, plaidConfigured: false, simplefinConfigured: false, googleClientId: null, linkedSimpleFINCount: 0, linkedPlaidCount: 0 };
       let currentUser = loadLocalSession();
       let authModalTab = 'signin';
       let authGateError = '';
       let showGateGoogleForm = false;
+      let onboardingStep = 1;
+      let showServerConfig = false;
       let state = currentUser ? loadState() : createEmptyState();
       let activeTab = 'home';
       let subTabs = { pay: 'bonuses', spending: 'subs', plan: 'goals', wealth: 'stocks' };
       let txSearch = '';
       let stockBrokerFilter = 'All';
-      let affordPrice = 350;
+      let affordPrice = 200;
 
       function userStorageKey() {
         return currentUser?.email ? `${STORAGE_KEY}__${currentUser.email.toLowerCase()}` : STORAGE_KEY;
@@ -637,53 +562,411 @@
         return btoa(raw);
       }
 
+      function hydrateRealState(rawObj) {
+        const base = createEmptyState();
+        if (!rawObj || typeof rawObj !== 'object') return base;
+        // Strip legacy dummy sample payloads so real-data mode starts clean
+        if (rawObj.isSample === true) return base;
+        const merged = {
+          ...base,
+          ...rawObj,
+          uiMode: rawObj.uiMode || loadSavedMode(),
+          budgets: { ...base.budgets, ...(rawObj.budgets || {}) },
+          payProfile: { ...base.payProfile, ...(rawObj.payProfile || {}) },
+          netWorthHistory: Array.isArray(rawObj.netWorthHistory) ? rawObj.netWorthHistory : []
+        };
+        delete merged.isSample;
+        if (typeof rawObj.onboardingComplete !== 'boolean') {
+          const hasRealData = (merged.connections?.length || 0) > 0 || (merged.assets?.length || 0) > 0 || (merged.holdings?.length || 0) > 0 || (merged.transactions?.length || 0) > 0 || (merged.debts?.length || 0) > 0;
+          merged.onboardingComplete = hasRealData;
+        }
+        return merged;
+      }
+
       function loadState() {
         const mode = loadSavedMode();
         if (!currentUser) return { ...createEmptyState(), uiMode: mode };
         try {
           const raw = localStorage.getItem(userStorageKey());
-          if (!raw) return { ...createSampleState(), uiMode: mode };
-          const p = JSON.parse(raw);
-          const b = createSampleState();
-          return { ...b, ...p, uiMode: p.uiMode || mode, payProfile: { ...b.payProfile, ...(p.payProfile || {}) } };
-        } catch { return { ...createSampleState(), uiMode: mode }; }
+          if (!raw) return { ...createEmptyState(), uiMode: mode };
+          return hydrateRealState(JSON.parse(raw));
+        } catch { return { ...createEmptyState(), uiMode: mode }; }
+      }
+
+      function recordNetWorthSnapshot() {
+        const hasAccounts = (state.assets?.length || 0) > 0 || (state.holdings?.length || 0) > 0 || (state.debts?.length || 0) > 0;
+        if (!hasAccounts) return;
+        const portVal = (state.holdings || []).reduce((s, h) => s + (Number(h.shares) || 0) * (Number(h.price) || 0), 0);
+        const totalAssets = (state.assets || []).reduce((s, a) => s + (Number(a.value) || 0), 0) + portVal;
+        const totalDebt = (state.debts || []).reduce((s, d) => s + (Number(d.balance) || 0), 0);
+        const nw = Math.round((totalAssets - totalDebt) * 100) / 100;
+        const today = dateOffset(0);
+        if (!Array.isArray(state.netWorthHistory)) state.netWorthHistory = [];
+        const existing = state.netWorthHistory.find((p) => p.date === today);
+        if (existing) existing.value = nw;
+        else state.netWorthHistory.push({ date: today, value: nw });
+        state.netWorthHistory.sort((a, b) => a.date.localeCompare(b.date));
+        if (state.netWorthHistory.length > 365) state.netWorthHistory = state.netWorthHistory.slice(-365);
       }
 
       let syncT = null;
       function saveState() {
         saveSavedMode(state.uiMode);
         if (!currentUser) return;
+        recordNetWorthSnapshot();
         try { localStorage.setItem(userStorageKey(), JSON.stringify(state)); } catch {}
         if (backendInfo.connected) {
           clearTimeout(syncT);
-          syncT = setTimeout(() => { fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) }).catch(() => {}); }, 450);
+          syncT = setTimeout(() => { apiFetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) }).catch(() => {}); }, 450);
         }
       }
 
       async function probeBackend() {
-        if (window.location.protocol === 'file:' || window.location.protocol === 'about:') return;
+        if (!getBackendBaseUrl() && (window.location.protocol === 'file:' || window.location.protocol === 'about:')) return;
         try {
-          const r = await fetch('/api/health');
-          if (!r.ok) return;
+          const r = await apiFetch('/api/health');
+          if (!r.ok) { backendInfo.connected = false; return; }
           const info = await r.json();
           if (info?.ok) {
-            backendInfo = { connected: true, plaidConfigured: !!info.plaidConfigured, googleClientId: info.googleClientId || null };
+            backendInfo = {
+              connected: true,
+              plaidConfigured: !!info.plaidConfigured,
+              simplefinConfigured: !!info.simplefinConfigured,
+              linkedSimpleFINCount: Number(info.linkedSimpleFINCount) || 0,
+              linkedPlaidCount: Number(info.linkedPlaidCount) || 0,
+              googleClientId: info.googleClientId || null
+            };
             if (info.user) {
               saveLocalSession(info.user);
-              const sr = await fetch('/api/state');
+              const sr = await apiFetch('/api/state');
               if (sr.ok) {
                 const sd = await sr.json();
-                if (sd?.hasData && sd.state) state = { ...createEmptyState(), ...sd.state, uiMode: sd.state.uiMode || loadSavedMode(), payProfile: { ...createEmptyState().payProfile, ...(sd.state.payProfile || {}) } };
-                else state = loadState();
+                state = sd?.hasData && sd.state ? hydrateRealState(sd.state) : loadState();
               }
             } else {
               // Server session is not signed in — enforce login gate strictly
               saveLocalSession(null);
-              state = { ...createEmptyState(), uiMode: loadSavedMode() };
+              state = createEmptyState();
             }
             render();
           }
-        } catch {}
+        } catch {
+          backendInfo.connected = false;
+        }
+      }
+
+      // ============================================================
+      // REAL STATEMENT PARSER (CSV / OFX / QFX) + AUTO SUBSCRIPTION DETECTOR
+      // ============================================================
+
+      const KNOWN_SUBS = [
+        { re: /netflix/i, group: 'Streaming' }, { re: /hulu/i, group: 'Streaming' },
+        { re: /disney\+|disney plus/i, group: 'Streaming' }, { re: /hbo|max\.com/i, group: 'Streaming' },
+        { re: /peacock|paramount\+|crunchyroll|espn\+/i, group: 'Streaming' },
+        { re: /spotify|apple music|tidal|audible|pandora/i, group: 'Music & Audio' },
+        { re: /apple\.com\/bill|icloud|apple one|google one|dropbox/i, group: 'Cloud & Media' },
+        { re: /youtube|yt premium/i, group: 'Streaming' },
+        { re: /openai|chatgpt|anthropic|claude|notion|figma|adobe|microsoft 365|github|linear/i, group: 'Productivity' },
+        { re: /amazon prime|prime member|costco|walmart\+/i, group: 'Shopping' },
+        { re: /equinox|planet fitness|la fitness|24 hour|peloton|classpass|ymca|orangetheory|gym/i, group: 'Fitness' },
+        { re: /nytimes|wsj|substack|medium|patreon/i, group: 'Software' }
+      ];
+
+      function categorizeMerchant(desc = '') {
+        const d = String(desc).toLowerCase();
+        if (/rent|mortgage|lease|apartment|hoa/.test(d)) return 'Housing';
+        if (/trader joe|whole foods|kroger|safeway|publix|aldi|costco|grocery|market|chipotle|starbucks|doordash|uber eats|grubhub|cafe|coffee|restaurant|sushi|pizza|bakery|diner/.test(d)) return 'Food & Dining';
+        if (/netflix|spotify|hulu|disney|hbo|max\.com|apple\.com\/bill|icloud|youtube|openai|chatgpt|claude|adobe|dropbox|patreon|audible|prime member|subscription/.test(d)) return 'Subscriptions';
+        if (/electric|pg&e|coned|water|gas bill|comcast|xfinity|verizon|at&t|t-mobile|fiber|internet|utility|insurance|geico|progressive|state farm/.test(d)) return 'Utilities & Bills';
+        if (/uber(?! eats)|lyft|shell|chevron|exxon|bp |gas station|fuel|transit|metro|bart|mta|parking|toll|airline|delta|united|american air|southwest/.test(d)) return 'Transportation';
+        if (/cvs|walgreens|pharmacy|doctor|dental|medical|hospital|quest|labcorp|equinox|planet fitness|gym|peloton|fitness/.test(d)) return 'Health & Wellness';
+        if (/amazon|target|walmart|best buy|apple store|nike|nordstrom|zara|uniqlo|ikea|home depot|lowe/.test(d)) return 'Shopping';
+        if (/ticketmaster|amc|regal|cinema|movie|concert|steam|playstation|xbox|nintendo|bowling|bar |brewery/.test(d)) return 'Entertainment';
+        if (/vanguard|fidelity|morgan stanley|schwab|robinhood|401k|ira |transfer to savings|wealthfront|betterment/.test(d)) return 'Savings & Investing';
+        if (/credit card payment|autopay|chase card|amex epayment|loan payment|student loan|sallie mae|nelnet|mohela/.test(d)) return 'Debt Payment';
+        return 'Other';
+      }
+
+      function parseCSVRows(text) {
+        const rows = [];
+        let row = [], cell = '', inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i], next = text[i + 1];
+          if (ch === '"') {
+            if (inQuotes && next === '"') { cell += '"'; i++; }
+            else inQuotes = !inQuotes;
+          } else if (ch === ',' && !inQuotes) {
+            row.push(cell.trim()); cell = '';
+          } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+            if (ch === '\r' && next === '\n') i++;
+            row.push(cell.trim());
+            if (row.some((c) => c !== '')) rows.push(row);
+            row = []; cell = '';
+          } else {
+            cell += ch;
+          }
+        }
+        if (cell.trim() || row.length) { row.push(cell.trim()); if (row.some((c) => c !== '')) rows.push(row); }
+        return rows;
+      }
+
+      function normalizeDateStr(raw) {
+        const s = String(raw || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        if (/^\d{8}/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+        const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+        if (m) {
+          const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+          return `${yr}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+        }
+        return dateOffset(0);
+      }
+
+      function detectSubscriptionsFromTransactions(txs) {
+        const added = [];
+        const existingNames = new Set((state.recurring || []).map((r) => r.name.toLowerCase().trim()));
+        const byMerchant = new Map();
+
+        (txs || []).filter((t) => t.type === 'expense' && t.amount > 0 && t.amount < 500).forEach((t) => {
+          const key = t.title.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().slice(0, 28);
+          if (!key) return;
+          if (!byMerchant.has(key)) byMerchant.set(key, []);
+          byMerchant.get(key).push(t);
+        });
+
+        for (const [, list] of byMerchant.entries()) {
+          const sample = list[0];
+          const known = KNOWN_SUBS.find((k) => k.re.test(sample.title));
+          const distinctDates = new Set(list.map((x) => x.date));
+          const isRecurring = distinctDates.size >= 2 && list.every((x) => Math.abs(x.amount - sample.amount) <= Math.max(2, sample.amount * 0.12));
+          if (!known && !isRecurring) continue;
+          const cleanName = sample.title.replace(/\s+#\d+.*$/, '').trim().slice(0, 38);
+          if (!cleanName || existingNames.has(cleanName.toLowerCase())) continue;
+          existingNames.add(cleanName.toLowerCase());
+          const day = Math.min(28, Math.max(1, parseInt((sample.date || '').slice(8, 10), 10) || 15));
+          const subItem = {
+            id: uid('rec'),
+            name: cleanName,
+            amount: Number(sample.amount.toFixed(2)),
+            frequency: 'monthly',
+            dueDay: day,
+            category: 'Subscriptions',
+            isSubscription: true,
+            subGroup: known ? known.group : 'Other',
+            usage: 'Weekly',
+            verdict: 'maybe',
+            paidThisMonth: sample.date.startsWith(getCurrentMonthKey())
+          };
+          state.recurring.push(subItem);
+          added.push(subItem);
+        }
+        return added.length;
+      }
+
+      function parseAndMergeStatementText(txt, filename = '') {
+        const cleanNum = (v) => parseFloat(String(v || '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1')) || 0;
+        let addedTx = 0, addedHoldings = 0, addedAccounts = 0, addedSubs = 0;
+        const detectInst = (s) => /vanguard/i.test(s) ? 'Vanguard' : /morgan\s*stanley/i.test(s) ? 'Morgan Stanley' : /fidelity/i.test(s) ? 'Fidelity' : /schwab/i.test(s) ? 'Charles Schwab' : /chase/i.test(s) ? 'Chase' : /amex|american express/i.test(s) ? 'American Express' : /bank of america|bofa/i.test(s) ? 'Bank of America' : /capital one/i.test(s) ? 'Capital One' : /robinhood/i.test(s) ? 'Robinhood' : 'Imported Bank';
+        const inst = detectInst(`${filename} ${txt.slice(0, 600)}`);
+
+        // 1. OFX / QFX Bank or Credit Card Statement
+        if (/<OFX>|<STMTTRN>/i.test(txt)) {
+          const orgMatch = txt.match(/<ORG>([^<\r\n]+)/i);
+          const bankName = orgMatch ? orgMatch[1].trim() : inst;
+          const balMatch = txt.match(/<LEDGERBAL>[\s\S]*?<BALAMT>([^<\r\n]+)/i);
+          const isCC = /<CCACCTFROM>|<CREDITCARDMSGSRSV1>/i.test(txt);
+          if (balMatch) {
+            const bal = cleanNum(balMatch[1]);
+            if (isCC && bal < 0) {
+              const nm = `${bankName} Credit Card`;
+              const ex = state.debts.find((d) => d.name === nm);
+              if (ex) ex.balance = Math.abs(bal);
+              else { state.debts.push({ id: uid('d'), name: nm, balance: Math.abs(bal), apr: 21.9, minPayment: Math.max(25, Math.round(Math.abs(bal) * 0.025)) }); addedAccounts++; }
+            } else if (bal >= 0) {
+              const nm = `${bankName} Account`;
+              const ex = state.assets.find((a) => a.name === nm);
+              if (ex) ex.value = bal;
+              else { state.assets.push({ id: uid('a'), name: nm, value: bal, type: 'Cash' }); addedAccounts++; }
+            }
+          }
+          const existingKeys = new Set(state.transactions.map((t) => `${t.date}|${t.title}|${t.amount}`));
+          const importedTxs = [];
+          (txt.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || []).forEach((blk) => {
+            const amt = cleanNum((blk.match(/<TRNAMT>([^<\r\n]+)/i) || [])[1]);
+            const nm = ((blk.match(/<NAME>([^<\r\n]+)/i) || [])[1] || (blk.match(/<MEMO>([^<\r\n]+)/i) || [])[1] || '').trim();
+            const dt = normalizeDateStr((blk.match(/<DTPOSTED>([^<\r\n]+)/i) || [])[1]);
+            if (!nm || !amt) return;
+            const cat = categorizeMerchant(nm);
+            const item = { id: uid('tx'), title: nm, amount: Math.abs(amt), type: amt > 0 ? 'income' : 'expense', category: cat, bucket: getCat(cat).bucket, date: dt };
+            const k = `${item.date}|${item.title}|${item.amount}`;
+            if (!existingKeys.has(k)) { existingKeys.add(k); state.transactions.push(item); importedTxs.push(item); addedTx++; }
+          });
+          addedSubs = detectSubscriptionsFromTransactions(importedTxs);
+          if (!state.connections.some((c) => c.institution === bankName && c.provider === 'Statement Import')) {
+            state.connections.push({ id: uid('c'), institution: bankName, provider: 'Statement Import', accounts: [filename || 'OFX Statement'] });
+          }
+          return { ok: addedTx > 0 || addedAccounts > 0, institution: bankName, addedTx, addedHoldings, addedAccounts, addedSubs };
+        }
+
+        // 2. CSV Statement (Holdings or Bank/Card Transactions)
+        const rows = parseCSVRows(txt);
+        const holdIdx = rows.findIndex((r) => r.some((c) => /^symbol$|^ticker$/i.test(c)) && r.some((c) => /shares|quantity|qty/i.test(c)));
+        if (holdIdx >= 0) {
+          const hdr = rows[holdIdx].map((h) => h.toLowerCase());
+          const iS = hdr.findIndex((h) => /symbol|ticker/.test(h));
+          const iN = hdr.findIndex((h) => /description|name|investment/.test(h));
+          const iQ = hdr.findIndex((h) => /shares|quantity|qty/.test(h));
+          const iP = hdr.findIndex((h) => /price|last/.test(h));
+          const iV = hdr.findIndex((h) => /market value|current value|total value/.test(h));
+          const iC = hdr.findIndex((h) => /cost basis|total cost|avg cost|average cost/.test(h));
+          const br = BROKERAGES.includes(inst) ? inst : 'Other';
+          for (let i = holdIdx + 1; i < rows.length; i++) {
+            const c = rows[i];
+            const tk = (c[iS] || '').toUpperCase().replace(/[^A-Z0-9.-]/g, '');
+            const sh = cleanNum(c[iQ]);
+            if (!tk || tk === 'TOTAL' || sh <= 0) continue;
+            const mv = iV >= 0 ? cleanNum(c[iV]) : 0;
+            const pr = iP >= 0 && cleanNum(c[iP]) > 0 ? cleanNum(c[iP]) : (mv > 0 ? mv / sh : 0);
+            const rawCost = iC >= 0 ? cleanNum(c[iC]) : 0;
+            const avgCost = rawCost > 0 ? (hdr[iC].includes('avg') || hdr[iC].includes('average') ? rawCost : rawCost / sh) : pr;
+            const name = (iN >= 0 && c[iN]) ? c[iN] : tk;
+            const ex = state.holdings.find((h) => h.ticker === tk && h.brokerage === br);
+            if (ex) { ex.shares = sh; if (pr > 0) ex.price = Number(pr.toFixed(2)); if (avgCost > 0) ex.avgCost = Number(avgCost.toFixed(2)); }
+            else { state.holdings.push({ id: uid('h'), ticker: tk, name, brokerage: br, shares: sh, avgCost: Number(avgCost.toFixed(2)), price: Number(pr.toFixed(2)), dayChangePct: 0, divYield: 0 }); addedHoldings++; }
+          }
+          if (addedHoldings > 0 && !state.connections.some((c) => c.institution === br && c.provider === 'Statement Import')) {
+            state.connections.push({ id: uid('c'), institution: br, provider: 'Statement Import', accounts: [filename || 'Holdings CSV'] });
+          }
+          return { ok: addedHoldings > 0, institution: br, addedTx, addedHoldings, addedAccounts, addedSubs };
+        }
+
+        const txIdx = rows.findIndex((r) => r.some((c) => /date/i.test(c)) && r.some((c) => /description|merchant|name|payee|memo/i.test(c)) && r.some((c) => /amount|debit|credit/i.test(c)));
+        if (txIdx >= 0) {
+          const hdr = rows[txIdx].map((h) => h.toLowerCase());
+          const iD = hdr.findIndex((h) => /date/.test(h));
+          const iT = hdr.findIndex((h) => /description|merchant|name|payee|memo/.test(h));
+          const iA = hdr.findIndex((h) => /^amount$|transaction amount/.test(h));
+          const iDeb = hdr.findIndex((h) => /debit|withdrawal|charge/.test(h));
+          const iCre = hdr.findIndex((h) => /credit|deposit/.test(h));
+          const isAmexStyle = /amex|american express|apple card/i.test(`${filename} ${rows[txIdx].join(',')}`);
+          const existingKeys = new Set(state.transactions.map((t) => `${t.date}|${t.title}|${t.amount}`));
+          const importedTxs = [];
+          for (let i = txIdx + 1; i < rows.length; i++) {
+            const c = rows[i];
+            const title = (c[iT] || '').trim();
+            if (!title) continue;
+            let amt = 0, type = 'expense';
+            if (iA >= 0) {
+              const raw = cleanNum(c[iA]);
+              if (!raw) continue;
+              if (isAmexStyle) { type = raw < 0 ? 'income' : 'expense'; amt = Math.abs(raw); }
+              else { type = raw > 0 ? 'income' : 'expense'; amt = Math.abs(raw); }
+            } else {
+              const deb = iDeb >= 0 ? Math.abs(cleanNum(c[iDeb])) : 0;
+              const cre = iCre >= 0 ? Math.abs(cleanNum(c[iCre])) : 0;
+              if (deb > 0) { type = 'expense'; amt = deb; }
+              else if (cre > 0) { type = 'income'; amt = cre; }
+              else continue;
+            }
+            const dt = normalizeDateStr(c[iD]);
+            const cat = categorizeMerchant(title);
+            const item = { id: uid('tx'), title, amount: Number(amt.toFixed(2)), type, category: cat, bucket: getCat(cat).bucket, date: dt };
+            const k = `${item.date}|${item.title}|${item.amount}`;
+            if (!existingKeys.has(k)) { existingKeys.add(k); state.transactions.push(item); importedTxs.push(item); addedTx++; }
+          }
+          addedSubs = detectSubscriptionsFromTransactions(importedTxs);
+          if (addedTx > 0 && !state.connections.some((c) => c.institution === inst && c.provider === 'Statement Import')) {
+            state.connections.push({ id: uid('c'), institution: inst, provider: 'Statement Import', accounts: [filename || 'Transactions CSV'] });
+          }
+          return { ok: addedTx > 0, institution: inst, addedTx, addedHoldings, addedAccounts, addedSubs };
+        }
+
+        return { ok: false, institution: inst, addedTx: 0, addedHoldings: 0, addedAccounts: 0, addedSubs: 0 };
+      }
+
+      async function launchPlaidLink(onDone) {
+        if (!backendInfo.connected) return showToast('Connect your Luma backend server first to launch live Plaid Link.');
+        if (!backendInfo.plaidConfigured) return showToast('Add PLAID_CLIENT_ID & PLAID_SECRET on your Luma server to enable Plaid.');
+        if (!window.Plaid?.create) return showToast('Plaid Link SDK still loading — try again in a second.');
+        try {
+          const r = await apiFetch('/api/plaid/link-token', { method: 'POST' });
+          const d = await r.json();
+          if (!r.ok || !d.link_token) return showToast(d.error || 'Could not start Plaid Link');
+          const handler = window.Plaid.create({
+            token: d.link_token,
+            onSuccess: async (public_token, metadata) => {
+              const instName = metadata?.institution?.name || 'Linked Institution';
+              const ex = await apiFetch('/api/plaid/exchange', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ public_token, institution: instName })
+              });
+              const exData = await ex.json();
+              if (ex.ok && exData.state) {
+                const keepOnb = state.onboardingComplete;
+                state = hydrateRealState(exData.state);
+                state.onboardingComplete = keepOnb;
+                detectSubscriptionsFromTransactions(state.transactions);
+                saveState();
+                showToast(`Connected ${instName} (${exData.syncedAccounts || 0} accounts)`);
+                if (onDone) onDone();
+                else render();
+              } else {
+                showToast(exData.error || 'Plaid exchange failed');
+              }
+            }
+          });
+          handler.open();
+        } catch {
+          showToast('Failed to open Plaid Link');
+        }
+      }
+
+      async function connectSimpleFINToken(setupToken, onDone) {
+        if (!backendInfo.connected) return showToast('Connect your Luma backend server first to link SimpleFIN Bridge.');
+        try {
+          const r = await apiFetch('/api/simplefin/connect', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ setupToken })
+          });
+          const d = await r.json();
+          if (r.ok && d.state) {
+            const keepOnb = state.onboardingComplete;
+            state = hydrateRealState(d.state);
+            state.onboardingComplete = keepOnb;
+            detectSubscriptionsFromTransactions(state.transactions);
+            backendInfo.simplefinConfigured = true;
+            saveState();
+            showToast(`SimpleFIN linked (${d.syncedAccounts || 0} accounts, ${d.syncedTransactions || 0} tx)`);
+            if (onDone) onDone();
+            else render();
+          } else {
+            showToast(d.error || 'SimpleFIN connection failed');
+          }
+        } catch {
+          showToast('Could not reach SimpleFIN endpoint');
+        }
+      }
+
+      async function syncAllLinkedBanks(onDone) {
+        if (!backendInfo.connected) return showToast('Connect your Luma backend server to sync live institutions.');
+        try {
+          const r = await apiFetch('/api/sync', { method: 'POST' });
+          const d = await r.json();
+          if (r.ok && d.state) {
+            const keepOnb = state.onboardingComplete;
+            state = hydrateRealState(d.state);
+            state.onboardingComplete = keepOnb;
+            detectSubscriptionsFromTransactions(state.transactions);
+            saveState();
+            showToast(`Synced ${d.syncedAccounts || 0} accounts & ${d.syncedTransactions || 0} transactions`);
+            if (onDone) onDone();
+            else render();
+          } else {
+            showToast(d.error || 'Sync failed');
+          }
+        } catch {
+          showToast('Sync request failed');
+        }
       }
 
       // Utilities
@@ -807,11 +1090,12 @@
         const now = new Date();
         const daysLeft = Math.max(1, new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1);
         const budgetCap = Object.values(state.budgets || {}).reduce((s, v) => s + (Number(v) || 0), 0);
-        const remBudget = Math.max(0, budgetCap - spent - unpaidBills);
+        const spendCeiling = budgetCap > 0 ? budgetCap : monthlyIncome;
+        const remBudget = spendCeiling > 0 ? Math.max(0, spendCeiling - spent - unpaidBills) : 0;
         const safeDaily = remBudget / daysLeft;
         const catSpend = {};
         monthExp.forEach((t) => { catSpend[t.category] = (catSpend[t.category] || 0) + t.amount; });
-        const essentialMo = Math.max(1, (state.budgets?.['Housing'] || 0) + (state.budgets?.['Food & Dining'] || 0) + (state.budgets?.['Utilities & Bills'] || 0) + minDebt);
+        const essentialMo = Math.max(1, (state.budgets?.['Housing'] || 0) + (state.budgets?.['Food & Dining'] || 0) + (state.budgets?.['Utilities & Bills'] || 0) + minDebt + (spent > 0 && budgetCap === 0 ? spent * 0.6 : 0));
         const weightedApr = totalDebt > 0 ? (state.debts || []).reduce((s, d) => s + d.balance * d.apr, 0) / totalDebt : 0;
 
         return { pay, monthlyIncome, extraMo, spent, needs, wants, surplus, subsMo, unpaidBills, portVal, portGain, portGainPct, portDay, annDiv, totalAssets, liquidCash, totalDebt, minDebt, netWorth, budgetCap, remBudget, safeDaily, daysLeft, catSpend, essentialMo, weightedApr };
@@ -874,24 +1158,34 @@
         return { pts, end: pts[pts.length - 1] };
       }
 
-      // Clean Robinhood / Copilot Style Interactive Sparkline
+      // Real Net Worth History Sparkline (zero synthetic/fake waves!)
       function renderSparklineSVG(endVal, range) {
-        const steps = range === '1M' ? 14 : range === '6M' ? 18 : range === '1Y' ? 22 : 26;
-        const growth = range === '1M' ? 0.032 : range === '6M' ? 0.115 : range === '1Y' ? 0.21 : 0.42;
-        const start = endVal / (1 + growth);
-        const vals = Array.from({ length: steps }, (_, i) => {
-          const t = i / (steps - 1);
-          const wave = Math.sin(i * 1.45) * (endVal * 0.012) + Math.cos(i * 0.8) * (endVal * 0.008);
-          return i === steps - 1 ? endVal : Math.max(0, start + (endVal - start) * t + wave);
-        });
+        const rangeDays = range === '1M' ? 30 : range === '6M' ? 180 : range === '1Y' ? 365 : 3650;
+        const cutoff = dateOffset(-rangeDays);
+        const hist = (state.netWorthHistory || []).filter((p) => p.date >= cutoff);
+        const hasHistory = hist.length >= 2;
+        const W = 640, H = 128, pad = 12;
+
+        if (!hasHistory) {
+          return {
+            hasHistory: false, delta: 0, pct: 0, up: true,
+            svg: `
+              <svg viewBox="0 0 ${W} ${H}" class="w-full h-[96px] sm:h-[112px]" preserveAspectRatio="none">
+                <line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" stroke="var(--line)" stroke-width="2" stroke-dasharray="6 6"/>
+              </svg>
+            `
+          };
+        }
+
+        const vals = hist.map((p) => Number(p.value) || 0);
+        const start = vals[0];
         const min = Math.min(...vals), max = Math.max(...vals), span = Math.max(1, max - min);
-        const W = 640, H = 132, pad = 10;
-        const d = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${((i / (steps - 1)) * W).toFixed(1)},${(pad + (1 - (v - min) / span) * (H - pad * 2)).toFixed(1)}`).join(' ');
+        const d = vals.map((v, i) => `${i === 0 ? 'M' : 'L'}${((i / (vals.length - 1)) * W).toFixed(1)},${(pad + (1 - (v - min) / span) * (H - pad * 2)).toFixed(1)}`).join(' ');
         const delta = endVal - start;
-        const pct = start > 0 ? (delta / start) * 100 : 0;
+        const pct = Math.abs(start) > 0 ? (delta / Math.abs(start)) * 100 : 0;
         const up = delta >= 0;
         return {
-          delta, pct, up,
+          hasHistory: true, delta, pct, up,
           svg: `
             <svg viewBox="0 0 ${W} ${H}" class="w-full h-[126px] sm:h-[144px]" preserveAspectRatio="none">
               <defs><linearGradient id="spGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${up ? 'var(--pos)' : 'var(--neg)'}" stop-opacity="0.16"/><stop offset="100%" stop-color="${up ? 'var(--pos)' : 'var(--neg)'}" stop-opacity="0"/></linearGradient></defs>
@@ -918,29 +1212,60 @@
       }
 
       // ============================================================
-      // CLEAN, HUMAN-DESIGNED VIEWS (Zero Card Soup!)
+      // CLEAN, REAL-DATA VIEWS (Copilot Official UI)
       // ============================================================
 
       function renderHome(s) {
-        const spark = renderSparklineSVG(Math.max(100, s.netWorth), state.sparkRange || '6M');
+        const hasAnyAccounts = (state.assets?.length || 0) > 0 || (state.holdings?.length || 0) > 0 || (state.debts?.length || 0) > 0;
+        const spark = renderSparklineSVG(s.netWorth, state.sparkRange || '6M');
         const nextBonus = s.pay.bonuses.find((b) => b.daysAway !== null && b.daysAway >= 0);
         const nextBill = (state.recurring || []).filter((r) => !r.paidThisMonth).sort((a, b) => a.dueDay - b.dueDay)[0];
         const nextPayD = daysUntil(state.payProfile.nextPayDate);
         const price = Math.max(0, Number(affordPrice) || 0);
         const free = Math.max(0, s.surplus - s.unpaidBills);
-        const okAfford = price <= free && (s.liquidCash - price) / s.essentialMo >= 3;
+        const hasCashflowData = s.monthlyIncome > 0 || s.liquidCash > 0;
+        const okAfford = hasCashflowData && price <= free && (s.liquidCash - price) / s.essentialMo >= 3;
+
+        // Group real holdings dynamically by brokerage
+        const byBroker = {};
+        (state.holdings || []).forEach((h) => {
+          const b = h.brokerage || 'Brokerage';
+          if (!byBroker[b]) byBroker[b] = { val: 0, cost: 0, count: 0 };
+          byBroker[b].val += (Number(h.shares) || 0) * (Number(h.price) || 0);
+          byBroker[b].cost += (Number(h.shares) || 0) * (Number(h.avgCost) || 0);
+          byBroker[b].count += 1;
+        });
 
         return `
-          <div class="view-fade space-y-9">
-            <!-- Hero Balance + Interactive Sparkline (Robinhood / Copilot feel) -->
+          <div class="view-fade space-y-8">
+            ${!hasAnyAccounts && !(state.transactions?.length) ? `
+              <section class="sheet p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div class="text-sm font-bold">Connect your bank or import real statements</div>
+                  <p class="text-xs muted mt-0.5">Link via Plaid or SimpleFIN, or upload CSV / OFX statements from Chase, Amex, Vanguard, or Morgan Stanley to populate your real dashboard.</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" data-open-modal="connect" class="btn-primary py-2 px-3.5 text-xs">Connect Bank</button>
+                  <button type="button" id="btnHomeLaunchOnb" class="btn-ghost py-2 px-3 text-xs">Setup Wizard</button>
+                </div>
+              </section>
+            ` : ''}
+
+            <!-- Hero Balance + Real Net Worth History -->
             <section class="space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                 <div>
                   <div class="text-xs font-medium muted">Net Worth</div>
                   <div class="display-font text-4xl sm:text-[44px] font-bold num leading-tight mt-0.5">${fmtMoney(s.netWorth)}</div>
-                  <div class="text-sm font-semibold num mt-1" style="color: ${spark.up ? 'var(--pos)' : 'var(--neg)'};">
-                    ${spark.up ? '+' : ''}${fmtMoney(spark.delta)} (${spark.pct.toFixed(1)}%) <span class="font-normal muted">past ${state.sparkRange}</span>
-                  </div>
+                  ${spark.hasHistory ? `
+                    <div class="text-sm font-semibold num mt-1" style="color: ${spark.up ? 'var(--pos)' : 'var(--neg)'};">
+                      ${spark.up ? '+' : ''}${fmtMoney(spark.delta)} (${spark.pct.toFixed(1)}%) <span class="font-normal muted">past ${state.sparkRange}</span>
+                    </div>
+                  ` : `
+                    <div class="text-xs muted mt-1">
+                      ${hasAnyAccounts ? 'Real baseline recorded today · chart updates automatically as balances sync.' : 'Connect a bank or add your real accounts to begin tracking net worth.'}
+                    </div>
+                  `}
                 </div>
                 <div class="flex items-center gap-1">
                   ${['1M', '6M', '1Y', 'ALL'].map((r) => `
@@ -951,7 +1276,7 @@
               </div>
               ${spark.svg}
 
-              <!-- Clean 4-Metric Strip (No nested boxes!) -->
+              <!-- Clean 4-Metric Strip -->
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t" style="border-color: var(--line);">
                 <div>
                   <div class="text-xs muted">Safe Daily Spend</div>
@@ -959,7 +1284,7 @@
                 </div>
                 <div>
                   <div class="text-xs muted">Monthly Net Pay</div>
-                  <div class="text-lg font-bold num mt-0.5" style="color: var(--pos);">${fmtMoney(s.monthlyIncome)}</div>
+                  <div class="text-lg font-bold num mt-0.5" style="color: ${s.monthlyIncome > 0 ? 'var(--pos)' : 'var(--ink)'};">${fmtMoney(s.monthlyIncome)}</div>
                 </div>
                 <div>
                   <div class="text-xs muted">Spent This Month</div>
@@ -981,13 +1306,23 @@
                     <h2 class="display-font text-base font-bold">Coming Up</h2>
                     <button type="button" data-jump="pay" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">Manage Pay</button>
                   </div>
-                  <div class="list-row">
-                    <div>
-                      <div class="text-sm font-semibold">Next Paycheck (${s.pay.stInfo.code})</div>
-                      <div class="text-xs muted">${s.pay.stubCount ? `Calibrated from ${s.pay.stubCount} pay stub(s)` : `${s.pay.stInfo.name} estimate`} · ${nextPayD !== null ? (nextPayD <= 0 ? 'Today' : `In ${nextPayD} days`) : ''}</div>
+                  ${s.pay.baseGross > 0 ? `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-semibold">Next Paycheck (${s.pay.stInfo.code})</div>
+                        <div class="text-xs muted">${s.pay.stubCount ? `Calibrated from ${s.pay.stubCount} pay stub(s)` : `${s.pay.stInfo.name} estimate`}${nextPayD !== null ? ` · ${nextPayD <= 0 ? 'Today' : `In ${nextPayD} days`}` : ''}</div>
+                      </div>
+                      <div class="text-sm font-bold num" style="color: var(--pos);">+${fmtMoney(s.pay.netPay, 2)}</div>
                     </div>
-                    <div class="text-sm font-bold num" style="color: var(--pos);">+${fmtMoney(s.pay.netPay, 2)}</div>
-                  </div>
+                  ` : `
+                    <div class="list-row">
+                      <div>
+                        <div class="text-sm font-medium">Paycheck not set yet</div>
+                        <div class="text-xs muted">Add your pay or upload a pay stub for ${s.pay.stInfo.name} tax predictions.</div>
+                      </div>
+                      <button type="button" data-jump="pay" class="btn-ghost py-1 px-2.5 text-xs">Set Up Pay</button>
+                    </div>
+                  `}
                   ${nextBonus ? `
                     <div class="list-row">
                       <div>
@@ -1012,8 +1347,12 @@
                 <div class="sheet p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div class="text-sm font-semibold">Quick Affordability Check</div>
-                    <div class="text-xs mt-0.5 font-medium" style="color: ${okAfford ? 'var(--pos)' : 'var(--warn)'};">
-                      ${okAfford ? `Yes — ${fmtMoney(price)} fits comfortably in this month's surplus.` : `${fmtMoney(price)} stretches this month's surplus (${fmtMoney(free)} free).`}
+                    <div class="text-xs mt-0.5 font-medium" style="color: ${!hasCashflowData ? 'var(--muted)' : okAfford ? 'var(--pos)' : 'var(--warn)'};">
+                      ${!hasCashflowData
+                        ? 'Connect a bank or enter your pay to check if a purchase fits your real budget.'
+                        : okAfford
+                          ? `Yes — ${fmtMoney(price)} fits comfortably in this month's surplus.`
+                          : `${fmtMoney(price)} stretches this month's surplus (${fmtMoney(free)} free).`}
                     </div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
@@ -1023,12 +1362,12 @@
                 </div>
               </div>
 
-              <!-- Right: Clean Accounts & Holdings Peek -->
+              <!-- Right: Clean Real Accounts & Brokerages -->
               <div class="lg:col-span-5">
                 <div class="sheet p-5">
                   <div class="flex items-center justify-between mb-1">
                     <h2 class="display-font text-base font-bold">Accounts</h2>
-                    <button type="button" data-jump="wealth" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">All Wealth</button>
+                    <button type="button" data-open-modal="connect" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">+ Connect</button>
                   </div>
                   ${(state.assets || []).map((a) => `
                     <div class="list-row">
@@ -1039,23 +1378,35 @@
                       <div class="text-sm font-semibold num">${fmtMoney(a.value)}</div>
                     </div>
                   `).join('')}
-                  <div class="list-row">
-                    <div>
-                      <div class="text-sm font-medium">Vanguard & Morgan Stanley</div>
-                      <div class="text-xs muted">${(state.holdings || []).length} stocks & ETFs</div>
-                    </div>
-                    <div class="text-right num">
-                      <div class="text-sm font-semibold">${fmtMoney(s.portVal)}</div>
-                      <div class="text-xs font-medium" style="color: ${s.portGain >= 0 ? 'var(--pos)' : 'var(--neg)'};">${s.portGain >= 0 ? '+' : ''}${s.portGainPct.toFixed(1)}%</div>
-                    </div>
-                  </div>
+                  ${Object.entries(byBroker).map(([br, info]) => {
+                    const g = info.val - info.cost;
+                    const gp = info.cost > 0 ? (g / info.cost) * 100 : 0;
+                    return `
+                      <div class="list-row">
+                        <div>
+                          <div class="text-sm font-medium">${esc(br)}</div>
+                          <div class="text-xs muted">${info.count} holding${info.count === 1 ? '' : 's'}</div>
+                        </div>
+                        <div class="text-right num">
+                          <div class="text-sm font-semibold">${fmtMoney(info.val)}</div>
+                          <div class="text-xs font-medium" style="color: ${g >= 0 ? 'var(--pos)' : 'var(--neg)'};">${g >= 0 ? '+' : ''}${gp.toFixed(1)}%</div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
                   ${s.totalDebt > 0 ? `
                     <div class="list-row">
                       <div>
                         <div class="text-sm font-medium">Total Debt</div>
-                        <div class="text-xs muted">${(state.debts || []).length} accounts · ${s.weightedApr.toFixed(1)}% avg APR</div>
+                        <div class="text-xs muted">${(state.debts || []).length} account${state.debts.length === 1 ? '' : 's'} · ${s.weightedApr.toFixed(1)}% avg APR</div>
                       </div>
                       <div class="text-sm font-semibold num" style="color: var(--neg);">-${fmtMoney(s.totalDebt)}</div>
+                    </div>
+                  ` : ''}
+                  ${!hasAnyAccounts ? `
+                    <div class="py-6 text-center space-y-2.5">
+                      <p class="text-xs muted">No bank or brokerage accounts connected yet.</p>
+                      <button type="button" data-open-modal="connect" class="btn-ghost py-1.5 px-3 text-xs">Connect Bank or Upload CSV</button>
                     </div>
                   ` : ''}
                 </div>
@@ -1685,16 +2036,52 @@
             <button type="submit" class="btn-primary w-full py-2.5">Add Account</button>
           </form>`;
         } else if (type === 'connect') {
-          h = `${head('Connect Banks & Brokerages', backendInfo.connected ? 'Encrypted Luma backend active.' : 'Import CSV/OFX right here, or run luma-finance server for live SimpleFIN & Plaid.')}<div class="space-y-4">
-            <div class="divide-y" style="border-color: var(--line);">${(state.connections || []).map((c) => `<div class="py-2 flex justify-between text-xs"><span><strong>${esc(c.institution)}</strong> <span class="muted">· ${(c.accounts || []).join(', ')}</span></span><button type="button" data-del-c="${c.id}" class="muted cursor-pointer">×</button></div>`).join('')}</div>
-            <form id="fSF" class="flex gap-2"><input name="setupToken" placeholder="Paste SimpleFIN Setup Token..." required class="field py-2 text-xs flex-1"/><button type="submit" class="btn-primary py-2 text-xs">Link</button></form>
-            <div class="flex items-center justify-between text-xs pt-2 border-t" style="border-color: var(--line);"><span>Vanguard / Morgan Stanley / Chase CSV or OFX</span><label class="btn-ghost py-1.5 cursor-pointer">Upload<input id="inStmt" type="file" accept=".csv,.ofx,.qfx" class="hidden"/></label></div>
-            <div class="grid grid-cols-2 gap-1.5">${INSTITUTIONS.map((i) => `<button type="button" data-q-inst="${esc(i.name)}" class="btn-ghost py-1.5 text-xs text-left px-3">${esc(i.name)}</button>`).join('')}</div>
+          const hasLiveSync = backendInfo.connected && (backendInfo.simplefinConfigured || backendInfo.linkedPlaidCount > 0 || backendInfo.linkedSimpleFINCount > 0);
+          h = `${head('Connect Banks & Brokerages', backendInfo.connected ? 'Encrypted Luma backend connected — live Plaid & SimpleFIN active.' : 'Upload real CSV / OFX bank statements now, or connect your Luma server for automatic Plaid & SimpleFIN sync.')}<div class="space-y-4">
+            ${(state.connections || []).length ? `
+              <div class="divide-y" style="border-color: var(--line);">
+                ${state.connections.map((c) => `<div class="py-2 flex justify-between items-center text-xs"><span><strong>${esc(c.institution)}</strong> <span class="muted">· ${esc(c.provider || 'Linked')} · ${(c.accounts || []).join(', ')}</span></span><button type="button" data-del-c="${c.id}" class="muted cursor-pointer px-1">×</button></div>`).join('')}
+              </div>
+            ` : ''}
+
+            ${hasLiveSync ? `<button type="button" id="btnSyncNow" class="btn-primary w-full py-2 text-xs">Sync All Linked Accounts Now</button>` : ''}
+
+            <!-- Plaid Official OAuth -->
+            <div class="space-y-2 pt-1">
+              <button type="button" id="btnPlaidConnect" class="${backendInfo.plaidConfigured ? 'btn-primary' : 'btn-ghost'} w-full py-2.5 text-xs">
+                ${backendInfo.plaidConfigured ? 'Connect Bank / Brokerage with Plaid' : 'Plaid OAuth (Requires Luma Server + Plaid Keys)'}
+              </button>
+              <form id="fSF" class="flex gap-2">
+                <input name="setupToken" placeholder="Paste SimpleFIN Bridge Setup Token..." required class="field py-2 text-xs flex-1"/>
+                <button type="submit" class="btn-primary py-2 px-3 text-xs">Link</button>
+              </form>
+            </div>
+
+            <!-- Real CSV / OFX / QFX Import (works immediately in browser) -->
+            <div class="p-3.5 rounded-xl border space-y-2" style="background: var(--bg); border-color: var(--line);">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-semibold">Upload Real Statements (CSV / OFX / QFX)</div>
+                  <div class="text-xs muted">Chase, BofA, Amex, Vanguard, Morgan Stanley, Fidelity</div>
+                </div>
+                <label class="btn-primary py-1.5 px-3 text-xs cursor-pointer shrink-0">Upload<input id="inStmt" type="file" accept=".csv,.ofx,.qfx" multiple class="hidden"/></label>
+              </div>
+              <div class="text-xs muted">Auto-imports holdings, transactions, OFX balances & detects real subscriptions.</div>
+            </div>
+
+            <!-- Optional Luma Backend Server URL (for static GitHub Pages -> Render/self-hosted) -->
+            <form id="fBackendUrl" class="pt-2 border-t space-y-2" style="border-color: var(--line);">
+              <div class="text-xs font-semibold">Luma Backend Server URL <span class="font-normal muted">(optional for live bank APIs)</span></div>
+              <div class="flex gap-2">
+                <input name="url" type="url" value="${esc(getBackendBaseUrl())}" placeholder="https://your-luma-server.onrender.com" class="field py-1.5 text-xs flex-1"/>
+                <button type="submit" class="btn-ghost py-1.5 px-3 text-xs">Save</button>
+              </div>
+            </form>
           </div>`;
         } else if (type === 'data') {
           h = `${head('Backup & Workspace')}<div class="space-y-2.5">
             <div class="grid grid-cols-2 gap-2"><button type="button" id="bExJ" class="btn-ghost py-2 text-xs">Export JSON</button><label class="btn-ghost py-2 text-xs text-center cursor-pointer">Import JSON<input id="inJ" type="file" accept=".json" class="hidden"/></label></div>
-            <div class="grid grid-cols-2 gap-2"><button type="button" id="bFresh" class="btn-ghost py-2 text-xs" style="color: var(--neg);">Start Fresh</button><button type="button" id="bSample" class="btn-ghost py-2 text-xs">Load Sample</button></div>
+            <div class="grid grid-cols-2 gap-2"><button type="button" id="bRunOnboarding" class="btn-ghost py-2 text-xs">Bank Setup Wizard</button><button type="button" id="bFresh" class="btn-ghost py-2 text-xs" style="color: var(--neg);">Clear All Data</button></div>
           </div>`;
         } else if (type === 'budgetEdit' && extra) {
           h = `${head(`Budget: ${esc(extra)}`)}<form id="fBud" data-cat="${esc(extra)}" class="space-y-3"><input name="cap" type="number" min="0" value="${state.budgets[extra] || 0}" required class="field num"/><button type="submit" class="btn-primary w-full py-2.5">Save</button></form>`;
@@ -1726,11 +2113,12 @@
 
         const bSO = document.getElementById('btnSignOut');
         if (bSO) bSO.onclick = async () => {
-          if (backendInfo.connected) { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
+          if (backendInfo.connected) { await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
           const mode = state.uiMode || loadSavedMode();
           saveLocalSession(null);
           state = { ...createEmptyState(), uiMode: mode };
           activeTab = 'home';
+          onboardingStep = 1;
           authModalTab = 'signin';
           authGateError = '';
           showGateGoogleForm = false;
@@ -1869,18 +2257,51 @@
         const fgc = document.getElementById('fGC'); if (fgc) fgc.onsubmit = (e) => { e.preventDefault(); const g = state.goals.find((x) => x.id === fgc.dataset.id); if (g) g.currentAmount += parseFloat(new FormData(fgc).get('amount')) || 0; saveState(); closeModal(); render(); };
         const fdp = document.getElementById('fDP'); if (fdp) fdp.onsubmit = (e) => { e.preventDefault(); const d = state.debts.find((x) => x.id === fdp.dataset.id); if (d) { d.balance = Math.max(0, d.balance - (parseFloat(new FormData(fdp).get('amount')) || 0)); if (d.balance <= 0.01) state.debts = state.debts.filter((x) => x.id !== d.id); } saveState(); closeModal(); render(); };
 
+        const bPlaid = document.getElementById('btnPlaidConnect');
+        if (bPlaid) bPlaid.onclick = () => launchPlaidLink(() => { closeModal(); render(); });
+
+        const bSync = document.getElementById('btnSyncNow');
+        if (bSync) bSync.onclick = () => syncAllLinkedBanks(() => { closeModal(); render(); });
+
         const fsf = document.getElementById('fSF');
-        if (fsf) fsf.onsubmit = async (e) => { e.preventDefault(); if (!backendInfo.connected) return showToast('Start luma-finance backend to link live SimpleFIN'); const r = await fetch('/api/simplefin/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setupToken: new FormData(fsf).get('setupToken') }) }); const d = await r.json(); if (r.ok && d.state) { state = { ...createEmptyState(), ...d.state }; saveState(); closeModal(); render(); showToast('SimpleFIN synced'); } else showToast(d.error || 'Failed'); };
+        if (fsf) fsf.onsubmit = async (e) => {
+          e.preventDefault();
+          const token = String(new FormData(fsf).get('setupToken') || '').trim();
+          await connectSimpleFINToken(token, () => { closeModal(); render(); });
+        };
+
+        const fbu = document.getElementById('fBackendUrl');
+        if (fbu) fbu.onsubmit = async (e) => {
+          e.preventDefault();
+          setBackendBaseUrl(new FormData(fbu).get('url'));
+          await probeBackend();
+          openModal('connect');
+          showToast(backendInfo.connected ? 'Connected to Luma backend!' : 'Server URL saved (could not reach /api/health yet)');
+        };
 
         const ins = document.getElementById('inStmt');
-        if (ins) ins.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const txt = String(r.result || ''); if (/<OFX>|<STMTTRN>/i.test(txt)) { const b = txt.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || []; b.forEach((x) => { const amt = parseFloat((x.match(/<TRNAMT>([^<\r\n]+)/i) || [])[1] || '0'); const nm = (x.match(/<NAME>([^<\r\n]+)/i) || [])[1]?.trim(); if (nm && amt) state.transactions.push({ id: uid('tx'), title: nm, amount: Math.abs(amt), type: amt > 0 ? 'income' : 'expense', category: 'Other', bucket: 'Wants', date: dateOffset(0) }); }); saveState(); closeModal(); render(); showToast('Imported OFX statement'); } else { const lines = txt.split(/\r?\n/).filter(Boolean); const hi = lines.findIndex((l) => /symbol|ticker/i.test(l) && /shares|quantity|qty/i.test(l)); if (hi >= 0) { const hdr = lines[hi].toLowerCase().split(','); const iS = hdr.findIndex((x) => /symbol|ticker/.test(x)), iQ = hdr.findIndex((x) => /shares|quantity|qty/.test(x)), iP = hdr.findIndex((x) => /price/.test(x)); const br = /vanguard/i.test(txt + f.name) ? 'Vanguard' : /morgan/i.test(txt + f.name) ? 'Morgan Stanley' : 'Other'; for (let i = hi + 1; i < lines.length; i++) { const c = lines[i].split(',').map((z) => z.replace(/"/g, '').trim()); const tk = (c[iS] || '').toUpperCase(), sh = parseFloat((c[iQ] || '').replace(/[^0-9.-]/g, '')) || 0, pr = iP >= 0 ? (parseFloat((c[iP] || '').replace(/[^0-9.-]/g, '')) || 100) : 100; if (tk && sh > 0) state.holdings.push({ id: uid('h'), ticker: tk, name: tk, brokerage: br, shares: sh, avgCost: pr, price: pr, dayChangePct: 0, divYield: 0 }); } activeTab = 'wealth'; subTabs.wealth = 'stocks'; saveState(); closeModal(); render(); showToast(`Imported ${br} holdings`); } else showToast('Could not parse statement CSV'); } }; r.readAsText(f); };
+        if (ins) ins.onchange = async (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          let totalTx = 0, totalHold = 0, totalAcc = 0, totalSubs = 0;
+          for (const f of files) {
+            const txt = await f.text();
+            const res = parseAndMergeStatementText(txt, f.name);
+            totalTx += res.addedTx; totalHold += res.addedHoldings; totalAcc += res.addedAccounts; totalSubs += res.addedSubs;
+          }
+          if (totalTx || totalHold || totalAcc) {
+            saveState(); closeModal(); render();
+            showToast(`Imported ${totalHold ? `${totalHold} holdings` : ''}${totalHold && totalTx ? ', ' : ''}${totalTx ? `${totalTx} transactions` : ''}${totalSubs ? ` (+${totalSubs} subscriptions detected)` : ''}${!totalHold && !totalTx && totalAcc ? `${totalAcc} account balance` : ''}`);
+          } else {
+            showToast('Could not detect transactions or holdings columns in that file');
+          }
+        };
 
-        document.querySelectorAll('[data-q-inst]').forEach((b) => { b.onclick = () => { state.connections.push({ id: uid('c'), institution: b.dataset.qInst, provider: 'Tracked', accounts: ['Primary'] }); saveState(); openModal('connect'); }; });
         document.querySelectorAll('[data-del-c]').forEach((b) => { b.onclick = () => { state.connections = state.connections.filter((c) => c.id !== b.dataset.delC); saveState(); openModal('connect'); }; });
         const bej = document.getElementById('bExJ'); if (bej) bej.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })); a.download = 'luma-backup.json'; a.click(); };
-        const inj = document.getElementById('inJ'); if (inj) inj.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = { ...createEmptyState(), ...JSON.parse(r.result), isSample: false }; saveState(); closeModal(); render(); showToast('Restored'); } catch { showToast('Invalid file'); } }; r.readAsText(f); };
-        const bfr = document.getElementById('bFresh'); if (bfr) bfr.onclick = () => { state = createEmptyState(); saveState(); closeModal(); render(); showToast('Started fresh'); };
-        const bsa = document.getElementById('bSample'); if (bsa) bsa.onclick = () => { state = createSampleState(); saveState(); closeModal(); render(); showToast('Loaded sample'); };
+        const inj = document.getElementById('inJ'); if (inj) inj.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = hydrateRealState(JSON.parse(r.result)); state.onboardingComplete = true; saveState(); closeModal(); render(); showToast('Backup restored'); } catch { showToast('Invalid JSON file'); } }; r.readAsText(f); };
+        const bOnb = document.getElementById('bRunOnboarding'); if (bOnb) bOnb.onclick = () => { state.onboardingComplete = false; onboardingStep = 1; saveState(); closeModal(); render(); };
+        const bfr = document.getElementById('bFresh'); if (bfr) bfr.onclick = () => { state = createEmptyState(); onboardingStep = 1; saveState(); closeModal(); render(); showToast('Cleared all data — ready for bank setup'); };
       }
 
       function applyTheme() {
@@ -1925,12 +2346,15 @@
         document.querySelectorAll('[data-open-modal]').forEach((b) => { b.onclick = () => openModal(b.dataset.openModal); });
         document.querySelectorAll('[data-range]').forEach((b) => { b.onclick = () => { state.sparkRange = b.dataset.range; saveState(); render(); }; });
 
+        const bHomeOnb = document.getElementById('btnHomeLaunchOnb');
+        if (bHomeOnb) bHomeOnb.onclick = () => { state.onboardingComplete = false; onboardingStep = 1; saveState(); render(); };
+
         const aff = document.getElementById('affordInput');
         if (aff) aff.oninput = () => { affordPrice = parseFloat(aff.value) || 0; render(); const r = document.getElementById('affordInput'); if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); } };
         document.querySelectorAll('[data-aff]').forEach((b) => { b.onclick = () => { affordPrice = Number(b.dataset.aff); render(); }; });
 
         const ps = document.getElementById('payStateSelect'); if (ps) ps.onchange = () => { state.payProfile.stateCode = ps.value; saveState(); render(); showToast(`State: ${ps.value}`); };
-        const pg = document.getElementById('payGrossInput'); if (pg) pg.onchange = () => { state.payProfile.grossPerPaycheck = Math.max(0, parseFloat(pg.value) || 0); state.isSample = false; saveState(); render(); };
+        const pg = document.getElementById('payGrossInput'); if (pg) pg.onchange = () => { state.payProfile.grossPerPaycheck = Math.max(0, parseFloat(pg.value) || 0); saveState(); render(); };
         const pf = document.getElementById('payFreqSelect'); if (pf) pf.onchange = () => { state.payProfile.payFrequency = pf.value; saveState(); render(); };
         const pfi = document.getElementById('payFilingSelect'); if (pfi) pfi.onchange = () => { state.payProfile.filingStatus = pfi.value; saveState(); render(); };
         document.querySelectorAll('[data-del-bonus]').forEach((b) => { b.onclick = () => { state.payProfile.bonuses = state.payProfile.bonuses.filter((x) => x.id !== b.dataset.delBonus); saveState(); render(); }; });
@@ -1995,15 +2419,23 @@
         document.querySelectorAll('[data-broker]').forEach((b) => { b.onclick = () => { stockBrokerFilter = b.dataset.broker; render(); }; });
         const rq = document.getElementById('btnRefreshQuotes');
         if (rq) rq.onclick = async () => {
-          if (backendInfo.connected) {
-            try {
-              const r = await fetch(`/api/quotes?symbols=${encodeURIComponent(state.holdings.map((h) => h.ticker).join(','))}`);
-              const d = await r.json();
-              if (r.ok && d.quotes) { state.holdings.forEach((h) => { const q = d.quotes[h.ticker.toUpperCase()]; if (q?.price) h.price = Number(q.price.toFixed(2)); }); saveState(); render(); return showToast('Live quotes updated'); }
-            } catch {}
+          if (!state.holdings.length) return showToast('Add or import real holdings first.');
+          if (!backendInfo.connected) return showToast('Connect your Luma backend server for live market quotes, or upload an updated brokerage CSV.');
+          try {
+            const r = await apiFetch(`/api/quotes?symbols=${encodeURIComponent(state.holdings.map((h) => h.ticker).join(','))}`);
+            const d = await r.json();
+            if (r.ok && d.quotes) {
+              state.holdings.forEach((h) => {
+                const q = d.quotes[h.ticker.toUpperCase()];
+                if (q?.price) h.price = Number(q.price.toFixed(2));
+                if (typeof q?.changePct === 'number') h.dayChangePct = Number(q.changePct.toFixed(2));
+              });
+              saveState(); render(); return showToast('Live market quotes updated');
+            }
+            showToast(d.error || 'Could not refresh quotes');
+          } catch {
+            showToast('Live quote fetch failed');
           }
-          state.holdings.forEach((h) => { h.price = Number((h.price * (1 + (Math.random() - 0.47) * 0.008)).toFixed(2)); });
-          saveState(); render(); showToast('Prices refreshed');
         };
         document.querySelectorAll('[data-edit-h]').forEach((b) => { b.onclick = () => openModal('holding', b.dataset.editH); });
         document.querySelectorAll('[data-del-h]').forEach((b) => { b.onclick = () => { state.holdings = state.holdings.filter((h) => h.id !== b.dataset.delH); saveState(); render(); }; });
@@ -2106,13 +2538,14 @@
             window.google.accounts.id.initialize({
               client_id: backendInfo.googleClientId,
               callback: async (resp) => {
-                const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+                const r = await apiFetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
                 const d = await r.json();
                 if (r.ok && d.user) {
                   authGateError = '';
                   saveLocalSession(d.user);
-                  if (d.hasData && d.state) state = { ...createEmptyState(), ...d.state, uiMode: d.state.uiMode || loadSavedMode(), payProfile: { ...createEmptyState().payProfile, ...(d.state.payProfile || {}) } };
-                  else { state = loadState(); saveState(); }
+                  state = d.hasData && d.state ? hydrateRealState(d.state) : loadState();
+                  onboardingStep = 1;
+                  saveState();
                   render(); showToast(`Signed in as ${d.user.name}`);
                 } else {
                   authGateError = d.error || 'Google Sign-In failed';
@@ -2136,6 +2569,7 @@
           showGateGoogleForm = false;
           saveLocalSession({ id: `g-${email}`, email, name, provider: 'google' });
           state = loadState();
+          onboardingStep = 1;
           saveState();
           render();
           showToast(`Signed in with Google (${email})`);
@@ -2151,7 +2585,7 @@
 
           if (backendInfo.connected) {
             try {
-              const r = await fetch(isReg ? '/api/auth/register' : '/api/auth/login', {
+              const r = await apiFetch(isReg ? '/api/auth/register' : '/api/auth/login', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password, name })
               });
@@ -2159,10 +2593,11 @@
               if (!r.ok) { authGateError = d.error || 'Authentication failed'; renderAuthGate(); return; }
               authGateError = '';
               saveLocalSession(d.user);
-              if (d.hasData && d.state) state = { ...createEmptyState(), ...d.state, uiMode: d.state.uiMode || loadSavedMode(), payProfile: { ...createEmptyState().payProfile, ...(d.state.payProfile || {}) } };
-              else { state = loadState(); saveState(); }
+              state = d.hasData && d.state ? hydrateRealState(d.state) : createEmptyState();
+              if (isReg) { state.onboardingComplete = false; onboardingStep = 1; }
+              saveState();
               render();
-              return showToast(`Welcome, ${d.user.name}!`);
+              return showToast(isReg ? `Account created — let's connect your bank!` : `Welcome back, ${d.user.name}!`);
             } catch {
               authGateError = 'Unable to reach authentication server.';
               renderAuthGate();
@@ -2183,10 +2618,11 @@
             writeLocalAccounts(accounts);
             authGateError = '';
             saveLocalSession({ id: user.id, email: user.email, name: user.name, provider: 'email' });
-            state = loadState();
+            state = createEmptyState();
+            onboardingStep = 1;
             saveState();
             render();
-            showToast(`Account created for ${email}`);
+            showToast(`Account created — connect your bank to get started`);
           } else {
             const found = accounts.find((a) => a.email === email);
             if (!found || found.hash !== hash) {
@@ -2197,20 +2633,327 @@
             authGateError = '';
             saveLocalSession({ id: found.id, email: found.email, name: found.name, provider: 'email' });
             state = loadState();
+            onboardingStep = 1;
             render();
             showToast(`Welcome back, ${found.name}!`);
           }
         };
       }
 
+      // ============================================================
+      // GUIDED REAL BANK CONNECTION ONBOARDING (ZERO DUMMY DATA)
+      // ============================================================
+
+      function renderOnboarding() {
+        const ob = document.getElementById('onboardingGate');
+        const isDark = (state.uiMode || loadSavedMode()) === 'dark';
+        const accCount = (state.assets?.length || 0) + (state.debts?.length || 0);
+        const holdCount = state.holdings?.length || 0;
+        const txCount = state.transactions?.length || 0;
+        const subCount = (state.recurring || []).filter((r) => r.isSubscription).length;
+        const hasRealData = accCount > 0 || holdCount > 0 || txCount > 0 || (state.connections?.length || 0) > 0;
+        const pp = state.payProfile || createEmptyState().payProfile;
+
+        ob.innerHTML = `
+          <header class="w-full px-5 sm:px-8 py-4 flex items-center justify-between border-b" style="border-color: var(--line); background: var(--bg);">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
+              <span class="display-font text-lg font-bold tracking-tight">Luma</span>
+              <span class="text-xs muted ml-2">Step ${onboardingStep} of 2</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btnOnbMode" class="btn-ghost py-1.5 px-3 text-xs">${isDark ? '☀ Light' : '☾ Dark'}</button>
+              <button type="button" id="btnOnbSignOut" class="btn-ghost py-1.5 px-3 text-xs">Sign Out</button>
+            </div>
+          </header>
+
+          <div class="flex-1 flex items-start sm:items-center justify-center px-4 py-8 sm:py-12">
+            <div class="w-full max-w-[620px] space-y-6 view-fade">
+              <!-- Minimal Step Progress Bar -->
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 flex-1 rounded-full" style="background: var(--accent);"></div>
+                <div class="h-1.5 flex-1 rounded-full" style="background: ${onboardingStep >= 2 ? 'var(--accent)' : 'var(--line)'};"></div>
+              </div>
+
+              ${onboardingStep === 1 ? `
+                <div class="space-y-1.5">
+                  <h1 class="display-font text-2xl sm:text-3xl font-bold tracking-tight">Connect your bank &amp; accounts</h1>
+                  <p class="text-sm muted">Welcome, ${esc(currentUser?.name || currentUser?.email || 'there')}. Link your real banks and brokerages so Luma can read your balances, spending, subscriptions, and investments.</p>
+                </div>
+
+                <!-- Live Connected Real Data Summary -->
+                ${hasRealData ? `
+                  <div class="sheet p-4 space-y-2.5" style="border-color: color-mix(in srgb, var(--pos) 40%, var(--line));">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold" style="color: var(--pos);">Real Data Connected</span>
+                      <span class="text-xs muted num">${accCount} accounts · ${txCount} tx · ${subCount} subs · ${holdCount} stocks</span>
+                    </div>
+                    ${(state.connections || []).length ? `
+                      <div class="divide-y" style="border-color: var(--line);">
+                        ${state.connections.map((c) => `
+                          <div class="py-1.5 flex items-center justify-between text-xs">
+                            <span><strong>${esc(c.institution)}</strong> <span class="muted">· ${esc(c.provider || 'Linked')} · ${(c.accounts || []).join(', ')}</span></span>
+                            <button type="button" data-onb-del-c="${c.id}" class="muted cursor-pointer px-1">×</button>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+
+                <!-- Option 1: Direct Live Bank Sync (Plaid & SimpleFIN) -->
+                <section class="sheet p-5 space-y-4">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 class="display-font text-base font-bold">Automatic Bank &amp; Brokerage Sync</h2>
+                      <p class="text-xs muted mt-0.5">Connect Chase, Bank of America, Amex, Vanguard, Morgan Stanley, Fidelity &amp; 12,000+ institutions securely.</p>
+                    </div>
+                    <span class="text-xs font-semibold shrink-0" style="color: ${backendInfo.connected ? 'var(--pos)' : 'var(--muted)'};">
+                      ${backendInfo.connected ? '● Server Live' : '○ Server Optional'}
+                    </span>
+                  </div>
+
+                  <div class="space-y-2.5">
+                    <button type="button" id="onbBtnPlaid" class="${backendInfo.plaidConfigured ? 'btn-primary' : 'btn-ghost'} w-full py-2.5 text-sm">
+                      ${backendInfo.plaidConfigured ? 'Connect Bank with Plaid OAuth' : 'Connect with Plaid OAuth (Needs Luma Server + Plaid Keys)'}
+                    </button>
+
+                    <form id="onbFormSF" class="flex flex-col sm:flex-row gap-2">
+                      <input name="setupToken" required placeholder="Or paste SimpleFIN Bridge Setup Token (beta-bridge.simplefin.org)..." class="field py-2 text-xs flex-1"/>
+                      <button type="submit" class="btn-primary py-2 px-4 text-xs shrink-0">Link SimpleFIN</button>
+                    </form>
+                  </div>
+
+                  ${!backendInfo.connected ? `
+                    <div class="pt-2 border-t" style="border-color: var(--line);">
+                      <button type="button" id="btnToggleServerCfg" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">
+                        ${showServerConfig ? 'Hide backend server URL' : 'Have a deployed Luma backend URL (Render / Railway / self-hosted)? Connect it here'}
+                      </button>
+                      <form id="onbFormServerUrl" class="${showServerConfig ? 'flex' : 'hidden'} gap-2 mt-2.5">
+                        <input name="url" type="url" value="${esc(getBackendBaseUrl())}" placeholder="https://your-luma-server.onrender.com" class="field py-1.5 text-xs flex-1"/>
+                        <button type="submit" class="btn-primary py-1.5 px-3 text-xs">Connect</button>
+                      </form>
+                    </div>
+                  ` : ''}
+                </section>
+
+                <!-- Option 2: Upload Real Bank / Brokerage Statements (Works Immediately in Browser) -->
+                <section class="sheet p-5 space-y-3">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 class="display-font text-base font-bold">Upload Real Bank &amp; Brokerage Statements</h2>
+                      <p class="text-xs muted mt-0.5">Works immediately right now. Drop CSV, OFX, or QFX exports from Chase, Amex, BofA, Vanguard, Morgan Stanley, or Fidelity — Luma imports balances, transactions, holdings &amp; detects subscriptions automatically.</p>
+                    </div>
+                    <label class="btn-primary py-2.5 px-4 text-xs cursor-pointer shrink-0 text-center">
+                      Upload CSV / OFX
+                      <input id="onbInputStmt" type="file" accept=".csv,.ofx,.qfx" multiple class="hidden"/>
+                    </label>
+                  </div>
+                </section>
+
+                <!-- Option 3: Add a Real Account Balance -->
+                <section class="sheet p-5 space-y-3">
+                  <div>
+                    <h2 class="display-font text-base font-bold">Add a Real Account Balance</h2>
+                    <p class="text-xs muted mt-0.5">Add checking, savings, retirement, or credit card balances directly if your bank CSV doesn't include them.</p>
+                  </div>
+                  <form id="onbFormAccount" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <input name="name" required placeholder="e.g. Chase Checking" class="field py-2 text-xs sm:col-span-5"/>
+                    <select name="kind" class="field py-2 text-xs sm:col-span-3">
+                      <option value="Cash">Checking / Savings</option>
+                      <option value="Retirement">401(k) / IRA</option>
+                      <option value="Investments">Brokerage</option>
+                      <option value="Debt">Credit Card / Loan</option>
+                    </select>
+                    <input name="balance" type="number" step="0.01" min="0" required placeholder="Balance $" class="field py-2 text-xs num sm:col-span-2"/>
+                    <button type="submit" class="btn-ghost py-2 text-xs sm:col-span-2">+ Add</button>
+                  </form>
+                </section>
+
+                <!-- Footer Controls -->
+                <div class="flex items-center justify-between pt-2">
+                  <button type="button" id="onbSkipAll" class="text-xs font-medium muted hover:underline cursor-pointer">I'll connect later</button>
+                  <button type="button" id="onbNextStep" class="btn-primary py-2.5 px-6 text-sm">${hasRealData ? 'Continue to Pay & State →' : 'Continue →'}</button>
+                </div>
+              ` : `
+                <div class="space-y-1.5">
+                  <h1 class="display-font text-2xl sm:text-3xl font-bold tracking-tight">Your state &amp; paycheck</h1>
+                  <p class="text-sm muted">Optional: tell Luma which state you live in and your real paycheck (or upload a pay stub) for accurate take-home &amp; bonus tax forecasts.</p>
+                </div>
+
+                <form id="onbFormPay" class="sheet p-6 space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium muted mb-1">US State</label>
+                      <select name="stateCode" class="field">${US_STATES.map((x) => `<option value="${x.code}" ${pp.stateCode === x.code ? 'selected' : ''}>${x.name} (${x.rate}%)</option>`).join('')}</select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium muted mb-1">Filing Status</label>
+                      <select name="filingStatus" class="field">
+                        <option value="single" ${pp.filingStatus === 'single' ? 'selected' : ''}>Single</option>
+                        <option value="married" ${pp.filingStatus === 'married' ? 'selected' : ''}>Married Filing Jointly</option>
+                        <option value="hoh" ${pp.filingStatus === 'hoh' ? 'selected' : ''}>Head of Household</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium muted mb-1">Pay Frequency</label>
+                      <select name="payFrequency" class="field">
+                        <option value="biweekly" ${pp.payFrequency === 'biweekly' ? 'selected' : ''}>Biweekly (26/yr)</option>
+                        <option value="semimonthly" ${pp.payFrequency === 'semimonthly' ? 'selected' : ''}>Semi-Monthly (24/yr)</option>
+                        <option value="monthly" ${pp.payFrequency === 'monthly' ? 'selected' : ''}>Monthly (12/yr)</option>
+                        <option value="weekly" ${pp.payFrequency === 'weekly' ? 'selected' : ''}>Weekly (52/yr)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium muted mb-1">Gross Pay per Paycheck ($)</label>
+                      <input name="grossPerPaycheck" type="number" step="0.01" min="0" value="${pp.grossPerPaycheck || ''}" placeholder="e.g. 3500" class="field num"/>
+                    </div>
+                  </div>
+
+                  <div class="p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: var(--bg); border-color: var(--line);">
+                    <div>
+                      <div class="text-xs font-semibold">Or upload a real Pay Stub (.pdf, .csv, .txt, .json)</div>
+                      <div class="text-xs muted">${(pp.stubs || []).length ? `${pp.stubs.length} pay stub(s) saved & calibrated` : 'Luma extracts gross/net/taxes to calibrate your predictions.'}</div>
+                    </div>
+                    <label class="btn-ghost py-1.5 px-3 text-xs cursor-pointer shrink-0 text-center">
+                      Upload Pay Stub
+                      <input id="onbInputStub" type="file" accept=".pdf,.csv,.txt,.json" class="hidden"/>
+                    </label>
+                  </div>
+
+                  <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--line);">
+                    <button type="button" id="onbPrevStep" class="btn-ghost py-2 px-4 text-xs">← Back</button>
+                    <button type="submit" class="btn-primary py-2.5 px-6 text-sm">Finish &amp; Open Luma</button>
+                  </div>
+                </form>
+              `}
+            </div>
+          </div>
+        `;
+
+        const bm = document.getElementById('btnOnbMode');
+        if (bm) bm.onclick = toggleMode;
+
+        const bso = document.getElementById('btnOnbSignOut');
+        if (bso) bso.onclick = async () => {
+          if (backendInfo.connected) { await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
+          const mode = state.uiMode || loadSavedMode();
+          saveLocalSession(null);
+          state = { ...createEmptyState(), uiMode: mode };
+          onboardingStep = 1;
+          render(); showToast('Signed out');
+        };
+
+        document.querySelectorAll('[data-onb-del-c]').forEach((b) => {
+          b.onclick = () => { state.connections = state.connections.filter((c) => c.id !== b.dataset.onbDelC); saveState(); renderOnboarding(); };
+        });
+
+        const bp = document.getElementById('onbBtnPlaid');
+        if (bp) bp.onclick = () => launchPlaidLink(() => renderOnboarding());
+
+        const fsf = document.getElementById('onbFormSF');
+        if (fsf) fsf.onsubmit = async (e) => {
+          e.preventDefault();
+          const token = String(new FormData(fsf).get('setupToken') || '').trim();
+          await connectSimpleFINToken(token, () => renderOnboarding());
+        };
+
+        const btCfg = document.getElementById('btnToggleServerCfg');
+        if (btCfg) btCfg.onclick = () => { showServerConfig = !showServerConfig; renderOnboarding(); };
+
+        const fSrv = document.getElementById('onbFormServerUrl');
+        if (fSrv) fSrv.onsubmit = async (e) => {
+          e.preventDefault();
+          setBackendBaseUrl(new FormData(fSrv).get('url'));
+          await probeBackend();
+          renderOnboarding();
+          showToast(backendInfo.connected ? 'Connected to your Luma server!' : 'Saved URL (could not reach /api/health)');
+        };
+
+        const inStmt = document.getElementById('onbInputStmt');
+        if (inStmt) inStmt.onchange = async (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          let totalTx = 0, totalHold = 0, totalAcc = 0, totalSubs = 0;
+          for (const f of files) {
+            const txt = await f.text();
+            const res = parseAndMergeStatementText(txt, f.name);
+            totalTx += res.addedTx; totalHold += res.addedHoldings; totalAcc += res.addedAccounts; totalSubs += res.addedSubs;
+          }
+          if (totalTx || totalHold || totalAcc) {
+            saveState(); renderOnboarding();
+            showToast(`Imported ${totalHold ? `${totalHold} holdings` : ''}${totalHold && totalTx ? ', ' : ''}${totalTx ? `${totalTx} transactions` : ''}${totalSubs ? ` (+${totalSubs} subscriptions)` : ''}${!totalHold && !totalTx && totalAcc ? `${totalAcc} account` : ''}`);
+          } else {
+            showToast('Could not detect CSV/OFX columns — try downloading your standard bank/brokerage CSV or OFX export.');
+          }
+        };
+
+        const fAcc = document.getElementById('onbFormAccount');
+        if (fAcc) fAcc.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fAcc);
+          const name = String(fd.get('name') || '').trim();
+          const kind = String(fd.get('kind') || 'Cash');
+          const balance = Math.max(0, parseFloat(fd.get('balance')) || 0);
+          if (!name) return;
+          if (kind === 'Debt') {
+            state.debts.push({ id: uid('d'), name, balance, apr: 20.0, minPayment: Math.max(25, Math.round(balance * 0.025)) });
+          } else {
+            state.assets.push({ id: uid('a'), name, value: balance, type: kind });
+          }
+          saveState(); renderOnboarding(); showToast(`Added ${name}`);
+        };
+
+        const bNext = document.getElementById('onbNextStep');
+        if (bNext) bNext.onclick = () => { onboardingStep = 2; renderOnboarding(); };
+
+        const bSkip = document.getElementById('onbSkipAll');
+        if (bSkip) bSkip.onclick = () => { state.onboardingComplete = true; saveState(); render(); };
+
+        const bPrev = document.getElementById('onbPrevStep');
+        if (bPrev) bPrev.onclick = () => { onboardingStep = 1; renderOnboarding(); };
+
+        const inStub = document.getElementById('onbInputStub');
+        if (inStub) inStub.onchange = async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const parsed = parseStubFile(await f.text(), f.name);
+          if (parsed.gross > 0) {
+            state.payProfile.stubs.push({ id: uid('st'), ...parsed, deductions: Math.max(0, parsed.gross - parsed.net - parsed.fedTax - parsed.stateTax - parsed.fica) });
+            state.payProfile.grossPerPaycheck = parsed.gross;
+            saveState(); renderOnboarding();
+            showToast(`Pay stub parsed ($${parsed.gross.toFixed(0)} gross → $${parsed.net.toFixed(0)} net)`);
+          } else {
+            showToast('Could not read pay stub numbers automatically — you can enter gross pay above.');
+          }
+        };
+
+        const fPay = document.getElementById('onbFormPay');
+        if (fPay) fPay.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fPay);
+          state.payProfile.stateCode = String(fd.get('stateCode') || 'CA');
+          state.payProfile.filingStatus = String(fd.get('filingStatus') || 'single');
+          state.payProfile.payFrequency = String(fd.get('payFrequency') || 'biweekly');
+          const g = parseFloat(fd.get('grossPerPaycheck'));
+          if (!isNaN(g) && g >= 0) state.payProfile.grossPerPaycheck = g;
+          state.onboardingComplete = true;
+          saveState();
+          render();
+          showToast('Your Luma workspace is ready!');
+        };
+      }
+
       function render() {
         applyTheme();
         const gate = document.getElementById('authGate');
+        const ob = document.getElementById('onboardingGate');
         const ws = document.getElementById('appWorkspace');
 
-        // Strict Auth Gate: block all access to app workspace until logged in
+        // 1. Strict Auth Gate: block all access until signed in
         if (!currentUser) {
           if (ws) { ws.classList.add('hidden'); ws.classList.remove('flex'); }
+          if (ob) { ob.classList.add('hidden'); ob.classList.remove('flex'); ob.innerHTML = ''; }
           const m = document.getElementById('appMain');
           const sn = document.getElementById('sidebarNav');
           const mn = document.getElementById('mobileBottomNav');
@@ -2223,11 +2966,20 @@
         }
 
         if (gate) { gate.classList.add('hidden'); gate.classList.remove('flex'); gate.innerHTML = ''; }
+
+        // 2. Bank Connection Onboarding Gate: connect real bank/data right after account creation
+        if (!state.onboardingComplete) {
+          if (ws) { ws.classList.add('hidden'); ws.classList.remove('flex'); }
+          if (ob) { ob.classList.remove('hidden'); ob.classList.add('flex'); }
+          renderOnboarding();
+          return;
+        }
+
+        if (ob) { ob.classList.add('hidden'); ob.classList.remove('flex'); ob.innerHTML = ''; }
         if (ws) { ws.classList.remove('hidden'); ws.classList.add('flex'); }
 
         const curTab = TABS.find((t) => t.id === activeTab) || TABS[0];
         document.getElementById('pageTitle').textContent = curTab.title;
-        document.getElementById('sampleTagDesktop').classList.toggle('hidden', !state.isSample);
 
         document.getElementById('sidebarNav').innerHTML = TABS.map((t) => `
           <button type="button" data-tab="${t.id}" class="sidebar-link ${activeTab === t.id ? 'active' : ''}">
@@ -2258,8 +3010,9 @@
       const toggleMode = () => {
         state.uiMode = (state.uiMode || loadSavedMode()) === 'dark' ? 'light' : 'dark';
         saveSavedMode(state.uiMode);
-        if (currentUser) { saveState(); applyTheme(); }
-        else { applyTheme(); renderAuthGate(); }
+        if (!currentUser) { applyTheme(); renderAuthGate(); }
+        else if (!state.onboardingComplete) { saveState(); applyTheme(); renderOnboarding(); }
+        else { saveState(); applyTheme(); }
       };
       document.getElementById('btnAuthDesktop').onclick = () => openModal('auth');
       document.getElementById('btnAuthMobile').onclick = () => openModal('auth');

@@ -28,6 +28,20 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
+  // Optional CORS support when hosting frontend separately (e.g., GitHub Pages -> Render backend)
+  app.use((req, res, next) => {
+    const allowed = String(process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const origin = req.headers.origin;
+    if (origin && allowed.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+    }
+    return next();
+  });
+
   // Attach signed-in session user (if cookie present)
   app.use((req, _res, next) => {
     req.user = getSessionFromReq(req, vault);

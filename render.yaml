@@ -11,6 +11,8 @@ services:
         value: production
       - key: LUMA_ENCRYPTION_KEY
         generateValue: true
+      - key: CORS_ORIGIN
+        value: https://tranman100598.github.io
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: PLAID_ENV
