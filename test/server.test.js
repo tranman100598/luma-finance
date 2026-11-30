@@ -126,19 +126,34 @@ test('Express API serves health, encrypted state, and mocked live quotes', async
   try {
     const h = await (await fetch(`${base}/api/health`)).json();
     assert.equal(h.ok, true);
+    assert.equal(h.user, null);
+
+    // Unauthenticated requests MUST be blocked with 401
+    assert.equal((await fetch(`${base}/api/state`)).status, 401);
+    assert.equal((await fetch(`${base}/api/quotes?symbols=VOO`)).status, 401);
+    assert.equal((await fetch(`${base}/api/sync`, { method: 'POST' })).status, 401);
+
+    // Register & sign in first
+    const reg = await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Jordan', email: 'jordan@example.com', password: 'password123' })
+    });
+    assert.equal(reg.status, 201);
+    const cookie = reg.headers.get('set-cookie').split(';')[0];
 
     const put = await fetch(`${base}/api/state`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({ currency: '$', assets: [{ name: 'Checking', value: 2500, type: 'Cash' }] })
     });
     assert.equal(put.status, 200);
 
-    const got = await (await fetch(`${base}/api/state`)).json();
+    const got = await (await fetch(`${base}/api/state`, { headers: { Cookie: cookie } })).json();
     assert.equal(got.hasData, true);
     assert.equal(got.state.assets[0].value, 2500);
 
-    const q = await (await fetch(`${base}/api/quotes?symbols=VOO`)).json();
+    const q = await (await fetch(`${base}/api/quotes?symbols=VOO`, { headers: { Cookie: cookie } })).json();
     assert.equal(q.ok, true);
     assert.equal(q.quotes.VOO.price, 545.25);
   } finally {

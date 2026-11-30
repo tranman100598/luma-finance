@@ -34,12 +34,16 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     next();
   });
 
-  const activeUserId = (req) => req.user?.uid || 'default';
+  const requireAuth = (req, res, next) => {
+    if (!req.user?.uid) {
+      return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    }
+    return next();
+  };
 
   // Health & configured capabilities
   app.get('/api/health', (req, res) => {
-    const uid = activeUserId(req);
-    const secrets = vault.getSecrets(uid);
+    const secrets = req.user?.uid ? vault.getSecrets(req.user.uid) : null;
     const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     res.json({
       ok: true,
@@ -47,9 +51,9 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
       googleClientId: googleClientId || null,
       plaidConfigured: isPlaidConfigured(),
       plaidEnv: process.env.PLAID_ENV || 'sandbox',
-      simplefinConfigured: secrets.simplefinAccessUrls.length > 0,
-      linkedSimpleFINCount: secrets.simplefinAccessUrls.length,
-      linkedPlaidCount: secrets.plaidItems.length,
+      simplefinConfigured: secrets ? secrets.simplefinAccessUrls.length > 0 : false,
+      linkedSimpleFINCount: secrets ? secrets.simplefinAccessUrls.length : 0,
+      linkedPlaidCount: secrets ? secrets.plaidItems.length : 0,
       quotesProvider: process.env.FINNHUB_API_KEY ? 'finnhub+yahoo' : 'yahoo'
     });
   });
@@ -107,24 +111,24 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // ============================================================
-  // PER-USER ENCRYPTED STATE & BANK SYNC ROUTES
+  // PER-USER ENCRYPTED STATE & BANK SYNC ROUTES (AUTH REQUIRED)
   // ============================================================
 
-  app.get('/api/state', (req, res) => {
-    const saved = vault.getState(activeUserId(req));
+  app.get('/api/state', requireAuth, (req, res) => {
+    const saved = vault.getState(req.user.uid);
     res.json({ hasData: Boolean(saved), state: saved });
   });
 
-  app.put('/api/state', (req, res) => {
+  app.put('/api/state', requireAuth, (req, res) => {
     if (!req.body || typeof req.body !== 'object') {
       return res.status(400).json({ error: 'Invalid state payload' });
     }
-    vault.saveState(req.body, activeUserId(req));
+    vault.saveState(req.body, req.user.uid);
     res.json({ ok: true });
   });
 
   // Live stock & ETF quotes
-  app.get('/api/quotes', async (req, res) => {
+  app.get('/api/quotes', requireAuth, async (req, res) => {
     const symbols = String(req.query.symbols || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (!symbols.length) return res.status(400).json({ error: 'Provide ?symbols=VOO,AAPL,MSFT' });
     try {
@@ -136,9 +140,9 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // SimpleFIN Bridge
-  app.post('/api/simplefin/connect', async (req, res) => {
+  app.post('/api/simplefin/connect', requireAuth, async (req, res) => {
     try {
-      const uid = activeUserId(req);
+      const uid = req.user.uid;
       const { setupToken } = req.body || {};
       const accessUrl = await claimSetupToken(setupToken, fetchImpl);
       vault.addSimpleFINAccessUrl(accessUrl, 'SimpleFIN Bridge', uid);
@@ -154,18 +158,18 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // Plaid Link
-  app.post('/api/plaid/link-token', async (req, res) => {
+  app.post('/api/plaid/link-token', requireAuth, async (req, res) => {
     try {
-      const data = await createPlaidLinkToken(activeUserId(req), fetchImpl);
+      const data = await createPlaidLinkToken(req.user.uid, fetchImpl);
       res.json({ ok: true, link_token: data.link_token, expiration: data.expiration });
     } catch (err) {
       res.status(400).json({ error: err.message || 'Failed to create Plaid link token' });
     }
   });
 
-  app.post('/api/plaid/exchange', async (req, res) => {
+  app.post('/api/plaid/exchange', requireAuth, async (req, res) => {
     try {
-      const uid = activeUserId(req);
+      const uid = req.user.uid;
       const { public_token, institution = 'Linked Institution' } = req.body || {};
       if (!public_token) return res.status(400).json({ error: 'public_token is required' });
 
@@ -183,9 +187,9 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // Sync all linked institutions + quotes for active user
-  app.post('/api/sync', async (req, res) => {
+  app.post('/api/sync', requireAuth, async (req, res) => {
     try {
-      const uid = activeUserId(req);
+      const uid = req.user.uid;
       let currentState = vault.getState(uid) || {};
       const secrets = vault.getSecrets(uid);
       let totalAccounts = 0, totalTx = 0;
@@ -220,7 +224,7 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     }
   });
 
-  app.post('/api/import/parse', (req, res) => {
+  app.post('/api/import/parse', requireAuth, (req, res) => {
     const { content, filename } = req.body || {};
     if (!content) return res.status(400).json({ error: 'File content is required' });
     res.json({ ok: true, ...parseStatement(content, filename || '') });

@@ -295,8 +295,12 @@
 </head>
 <body class="antialiased">
   <div id="appShell" data-style="copilot" data-mode="light" data-font="rounded">
-    <div class="flex min-h-screen">
-      <!-- Desktop Clean Left Sidebar (Copilot / Monarch / Robinhood style) -->
+    <!-- Full-Screen Auth Gate (blocks app access until signed in) -->
+    <div id="authGate" class="min-h-screen flex flex-col"></div>
+
+    <!-- Authenticated App Workspace (hidden until signed in) -->
+    <div id="appWorkspace" class="hidden min-h-screen">
+      <!-- Desktop Clean Left Sidebar (Copilot style) -->
       <aside class="hidden md:flex flex-col justify-between w-[232px] shrink-0 border-r px-3.5 py-5 sticky top-0 h-screen"
              style="background: var(--sidebar); border-color: var(--line);">
         <div class="space-y-6">
@@ -562,11 +566,22 @@
         };
       }
 
+      const ACCOUNTS_KEY = 'luma_local_accounts_v1';
+      const SESSION_KEY = 'luma_local_session_v1';
+      const MODE_KEY = 'luma_ui_mode_v1';
+
+      function loadSavedMode() {
+        try { return localStorage.getItem(MODE_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+      }
+      function saveSavedMode(mode) {
+        try { localStorage.setItem(MODE_KEY, mode === 'dark' ? 'dark' : 'light'); } catch {}
+      }
+
       function createEmptyState() {
         return {
           isSample: false,
           uiStyle: 'copilot',
-          uiMode: state?.uiMode || 'light',
+          uiMode: loadSavedMode(),
           uiFont: 'rounded',
           sparkRange: '6M',
           currency: '$',
@@ -584,13 +599,12 @@
         };
       }
 
-      const ACCOUNTS_KEY = 'luma_local_accounts_v1';
-      const SESSION_KEY = 'luma_local_session_v1';
-
       let backendInfo = { connected: false, plaidConfigured: false, googleClientId: null };
       let currentUser = loadLocalSession();
       let authModalTab = 'signin';
-      let state = loadState();
+      let authGateError = '';
+      let showGateGoogleForm = false;
+      let state = currentUser ? loadState() : createEmptyState();
       let activeTab = 'home';
       let subTabs = { pay: 'bonuses', spending: 'subs', plan: 'goals', wealth: 'stocks' };
       let txSearch = '';
@@ -624,17 +638,21 @@
       }
 
       function loadState() {
+        const mode = loadSavedMode();
+        if (!currentUser) return { ...createEmptyState(), uiMode: mode };
         try {
           const raw = localStorage.getItem(userStorageKey());
-          if (!raw) return createSampleState();
+          if (!raw) return { ...createSampleState(), uiMode: mode };
           const p = JSON.parse(raw);
           const b = createSampleState();
-          return { ...b, ...p, payProfile: { ...b.payProfile, ...(p.payProfile || {}) } };
-        } catch { return createSampleState(); }
+          return { ...b, ...p, uiMode: p.uiMode || mode, payProfile: { ...b.payProfile, ...(p.payProfile || {}) } };
+        } catch { return { ...createSampleState(), uiMode: mode }; }
       }
 
       let syncT = null;
       function saveState() {
+        saveSavedMode(state.uiMode);
+        if (!currentUser) return;
         try { localStorage.setItem(userStorageKey(), JSON.stringify(state)); } catch {}
         if (backendInfo.connected) {
           clearTimeout(syncT);
@@ -650,11 +668,18 @@
           const info = await r.json();
           if (info?.ok) {
             backendInfo = { connected: true, plaidConfigured: !!info.plaidConfigured, googleClientId: info.googleClientId || null };
-            if (info.user) saveLocalSession(info.user);
-            const sr = await fetch('/api/state');
-            if (sr.ok) {
-              const sd = await sr.json();
-              if (sd?.hasData && sd.state) state = { ...createEmptyState(), ...sd.state, payProfile: { ...createEmptyState().payProfile, ...(sd.state.payProfile || {}) } };
+            if (info.user) {
+              saveLocalSession(info.user);
+              const sr = await fetch('/api/state');
+              if (sr.ok) {
+                const sd = await sr.json();
+                if (sd?.hasData && sd.state) state = { ...createEmptyState(), ...sd.state, uiMode: sd.state.uiMode || loadSavedMode(), payProfile: { ...createEmptyState().payProfile, ...(sd.state.payProfile || {}) } };
+                else state = loadState();
+              }
+            } else {
+              // Server session is not signed in — enforce login gate strictly
+              saveLocalSession(null);
+              state = { ...createEmptyState(), uiMode: loadSavedMode() };
             }
             render();
           }
@@ -1517,6 +1542,7 @@
 
       // Modals
       function openModal(type, extra = null) {
+        if (!currentUser) return;
         const root = document.getElementById('modalRoot'), dlg = document.getElementById('modalDialog');
         const head = (t, s) => `<div class="flex items-start justify-between mb-4"><div><h3 class="display-font text-lg font-bold">${t}</h3>${s ? `<p class="text-xs muted mt-0.5">${s}</p>` : ''}</div><button type="button" id="mClose" class="text-lg muted cursor-pointer px-1">×</button></div>`;
         let h = '';
@@ -1701,8 +1727,13 @@
         const bSO = document.getElementById('btnSignOut');
         if (bSO) bSO.onclick = async () => {
           if (backendInfo.connected) { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
+          const mode = state.uiMode || loadSavedMode();
           saveLocalSession(null);
-          state = loadState();
+          state = { ...createEmptyState(), uiMode: mode };
+          activeTab = 'home';
+          authModalTab = 'signin';
+          authGateError = '';
+          showGateGoogleForm = false;
           closeModal(); render(); showToast('Signed out');
         };
 
@@ -1991,8 +2022,209 @@
         const nr = document.getElementById('nwRS'); if (nr) nr.oninput = () => { state.nwReturnRate = Number(nr.value); upNW(); };
       }
 
+      function renderAuthGate() {
+        const gate = document.getElementById('authGate');
+        const isReg = authModalTab === 'signup';
+        const isDark = (state.uiMode || loadSavedMode()) === 'dark';
+        const gSvg = '<svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>';
+
+        gate.innerHTML = `
+          <header class="w-full px-5 sm:px-8 py-4 flex items-center justify-between border-b" style="border-color: var(--line); background: var(--bg);">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
+              <span class="display-font text-lg font-bold tracking-tight">Luma</span>
+            </div>
+            <button type="button" id="btnGateMode" class="btn-ghost py-1.5 px-3 text-xs">${isDark ? '☀ Light' : '☾ Dark'}</button>
+          </header>
+
+          <div class="flex-1 flex items-center justify-center px-4 py-10">
+            <div class="w-full max-w-[400px] space-y-5 view-fade">
+              <div class="text-center space-y-1.5">
+                <div class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center mb-3" style="background: var(--accent); color: #fff;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </div>
+                <h1 class="display-font text-2xl font-bold tracking-tight">${isReg ? 'Create your account' : 'Sign in to Luma'}</h1>
+                <p class="text-sm muted">${isReg ? 'Set up your private personal financial advisor.' : 'Sign in to access your finances, subscriptions & forecasts.'}</p>
+              </div>
+
+              <div class="sheet p-6 space-y-4">
+                <div id="gateGoogleSlot">
+                  <button type="button" id="gateBtnGoogle" class="btn-ghost w-full py-2.5 text-sm flex items-center justify-center gap-2.5" style="background: var(--surface);">
+                    ${gSvg}
+                    <span>Continue with Google</span>
+                  </button>
+                </div>
+
+                <form id="gateGoogleForm" class="${showGateGoogleForm ? '' : 'hidden'} space-y-2.5 p-3.5 rounded-xl border" style="background: var(--bg); border-color: var(--line);">
+                  <div class="text-xs font-semibold">Sign in with your Google email</div>
+                  <input name="email" type="email" required placeholder="you@gmail.com" class="field py-2 text-xs"/>
+                  <input name="name" type="text" placeholder="Your name (optional)" class="field py-2 text-xs"/>
+                  <button type="submit" class="btn-primary w-full py-2 text-xs">Continue with Google</button>
+                </form>
+
+                <div class="flex items-center gap-3 text-xs muted">
+                  <span class="flex-1 border-t" style="border-color: var(--line);"></span>
+                  <span>or with email</span>
+                  <span class="flex-1 border-t" style="border-color: var(--line);"></span>
+                </div>
+
+                ${authGateError ? `<div id="gateAuthError" class="text-xs font-medium px-3 py-2.5 rounded-xl border" style="color: var(--neg); border-color: color-mix(in srgb, var(--neg) 35%, transparent); background: color-mix(in srgb, var(--neg) 8%, transparent);">${esc(authGateError)}</div>` : ''}
+
+                <form id="gateEmailForm" class="space-y-3">
+                  ${isReg ? '<div><label class="block text-xs font-medium muted mb-1">Full name</label><input name="name" type="text" required autocomplete="name" placeholder="Alex Rivera" class="field"/></div>' : ''}
+                  <div>
+                    <label class="block text-xs font-medium muted mb-1">Email</label>
+                    <input name="email" type="email" required autocomplete="email" placeholder="you@example.com" class="field"/>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium muted mb-1">Password</label>
+                    <input name="password" type="password" minlength="6" required autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="${isReg ? 'At least 6 characters' : 'Enter your password'}" class="field"/>
+                  </div>
+                  <button type="submit" class="btn-primary w-full py-2.5 text-sm">${isReg ? 'Create Account' : 'Sign In'}</button>
+                </form>
+              </div>
+
+              <div class="text-center text-sm muted">
+                ${isReg ? 'Already have an account?' : 'New to Luma?'}
+                <button type="button" id="gateToggleTab" class="font-semibold ml-1 cursor-pointer" style="color: var(--accent);">${isReg ? 'Sign in' : 'Create an account'}</button>
+              </div>
+
+              <p class="text-center text-xs muted">Sign in required to access your dashboard and saved financial data.</p>
+            </div>
+          </div>
+        `;
+
+        const bm = document.getElementById('btnGateMode');
+        if (bm) bm.onclick = toggleMode;
+
+        const bt = document.getElementById('gateToggleTab');
+        if (bt) bt.onclick = () => { authModalTab = isReg ? 'signin' : 'signup'; authGateError = ''; renderAuthGate(); };
+
+        const bg = document.getElementById('gateBtnGoogle');
+        if (bg) {
+          if (backendInfo.connected && backendInfo.googleClientId && window.google?.accounts?.id) {
+            window.google.accounts.id.initialize({
+              client_id: backendInfo.googleClientId,
+              callback: async (resp) => {
+                const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+                const d = await r.json();
+                if (r.ok && d.user) {
+                  authGateError = '';
+                  saveLocalSession(d.user);
+                  if (d.hasData && d.state) state = { ...createEmptyState(), ...d.state, uiMode: d.state.uiMode || loadSavedMode(), payProfile: { ...createEmptyState().payProfile, ...(d.state.payProfile || {}) } };
+                  else { state = loadState(); saveState(); }
+                  render(); showToast(`Signed in as ${d.user.name}`);
+                } else {
+                  authGateError = d.error || 'Google Sign-In failed';
+                  renderAuthGate();
+                }
+              }
+            });
+            window.google.accounts.id.renderButton(document.getElementById('gateGoogleSlot'), { theme: isDark ? 'filled_black' : 'outline', size: 'large', width: 350, shape: 'pill' });
+          } else {
+            bg.onclick = () => { showGateGoogleForm = !showGateGoogleForm; authGateError = ''; renderAuthGate(); };
+          }
+        }
+
+        const fgg = document.getElementById('gateGoogleForm');
+        if (fgg) fgg.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fgg);
+          const email = String(fd.get('email') || '').trim().toLowerCase();
+          const name = String(fd.get('name') || '').trim() || email.split('@')[0];
+          authGateError = '';
+          showGateGoogleForm = false;
+          saveLocalSession({ id: `g-${email}`, email, name, provider: 'google' });
+          state = loadState();
+          saveState();
+          render();
+          showToast(`Signed in with Google (${email})`);
+        };
+
+        const fge = document.getElementById('gateEmailForm');
+        if (fge) fge.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(fge);
+          const email = String(fd.get('email') || '').trim().toLowerCase();
+          const password = String(fd.get('password') || '');
+          const name = String(fd.get('name') || '').trim() || email.split('@')[0];
+
+          if (backendInfo.connected) {
+            try {
+              const r = await fetch(isReg ? '/api/auth/register' : '/api/auth/login', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password, name })
+              });
+              const d = await r.json();
+              if (!r.ok) { authGateError = d.error || 'Authentication failed'; renderAuthGate(); return; }
+              authGateError = '';
+              saveLocalSession(d.user);
+              if (d.hasData && d.state) state = { ...createEmptyState(), ...d.state, uiMode: d.state.uiMode || loadSavedMode(), payProfile: { ...createEmptyState().payProfile, ...(d.state.payProfile || {}) } };
+              else { state = loadState(); saveState(); }
+              render();
+              return showToast(`Welcome, ${d.user.name}!`);
+            } catch {
+              authGateError = 'Unable to reach authentication server.';
+              renderAuthGate();
+              return;
+            }
+          }
+
+          const accounts = readLocalAccounts();
+          const hash = await hashSecretLocal(email, password);
+          if (isReg) {
+            if (accounts.some((a) => a.email === email)) {
+              authGateError = 'An account with that email already exists. Try signing in instead.';
+              renderAuthGate();
+              return;
+            }
+            const user = { id: uid('usr'), email, name, provider: 'email', hash };
+            accounts.push(user);
+            writeLocalAccounts(accounts);
+            authGateError = '';
+            saveLocalSession({ id: user.id, email: user.email, name: user.name, provider: 'email' });
+            state = loadState();
+            saveState();
+            render();
+            showToast(`Account created for ${email}`);
+          } else {
+            const found = accounts.find((a) => a.email === email);
+            if (!found || found.hash !== hash) {
+              authGateError = 'Invalid email or password. Need an account? Click "Create an account" below.';
+              renderAuthGate();
+              return;
+            }
+            authGateError = '';
+            saveLocalSession({ id: found.id, email: found.email, name: found.name, provider: 'email' });
+            state = loadState();
+            render();
+            showToast(`Welcome back, ${found.name}!`);
+          }
+        };
+      }
+
       function render() {
         applyTheme();
+        const gate = document.getElementById('authGate');
+        const ws = document.getElementById('appWorkspace');
+
+        // Strict Auth Gate: block all access to app workspace until logged in
+        if (!currentUser) {
+          if (ws) { ws.classList.add('hidden'); ws.classList.remove('flex'); }
+          const m = document.getElementById('appMain');
+          const sn = document.getElementById('sidebarNav');
+          const mn = document.getElementById('mobileBottomNav');
+          if (m) m.innerHTML = '';
+          if (sn) sn.innerHTML = '';
+          if (mn) mn.innerHTML = '';
+          if (gate) { gate.classList.remove('hidden'); gate.classList.add('flex'); }
+          renderAuthGate();
+          return;
+        }
+
+        if (gate) { gate.classList.add('hidden'); gate.classList.remove('flex'); gate.innerHTML = ''; }
+        if (ws) { ws.classList.remove('hidden'); ws.classList.add('flex'); }
+
         const curTab = TABS.find((t) => t.id === activeTab) || TABS[0];
         document.getElementById('pageTitle').textContent = curTab.title;
         document.getElementById('sampleTagDesktop').classList.toggle('hidden', !state.isSample);
@@ -2023,7 +2255,12 @@
       }
 
       // Global Sidebar & Mobile Controls
-      const toggleMode = () => { state.uiMode = state.uiMode === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); };
+      const toggleMode = () => {
+        state.uiMode = (state.uiMode || loadSavedMode()) === 'dark' ? 'light' : 'dark';
+        saveSavedMode(state.uiMode);
+        if (currentUser) { saveState(); applyTheme(); }
+        else { applyTheme(); renderAuthGate(); }
+      };
       document.getElementById('btnAuthDesktop').onclick = () => openModal('auth');
       document.getElementById('btnAuthMobile').onclick = () => openModal('auth');
       document.getElementById('btnModeDesktop').onclick = toggleMode;
