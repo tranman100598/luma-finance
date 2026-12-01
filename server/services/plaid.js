@@ -57,6 +57,10 @@ export async function exchangePlaidPublicToken(publicToken, fetchImpl = fetch) {
   return plaidPost('/item/public_token/exchange', { public_token: publicToken }, fetchImpl);
 }
 
+export async function removePlaidItem(accessToken, fetchImpl = fetch) {
+  return plaidPost('/item/remove', { access_token: accessToken }, fetchImpl);
+}
+
 export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
   const next = structuredClone(state || {});
   delete next.isSample;

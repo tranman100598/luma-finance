@@ -83,11 +83,26 @@ export function getSessionFromReq(req, vault) {
   return verifySessionToken(token, vault.getSigningSecret());
 }
 
+export function isEmailAllowed(email) {
+  const raw = (process.env.ALLOWED_EMAILS || '').trim();
+  if (!raw) return true;
+  const allowed = raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.length) return true;
+  return allowed.includes(String(email || '').trim().toLowerCase());
+}
+
+function assertEmailAllowed(email) {
+  if (!isEmailAllowed(email)) {
+    throw new Error('This private Luma instance is restricted to approved email addresses.');
+  }
+}
+
 export function registerEmailUser(vault, { email, password, name }) {
   const normEmail = String(email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail)) {
     throw new Error('Please enter a valid email address.');
   }
+  assertEmailAllowed(normEmail);
   if (String(password || '').length < 6) {
     throw new Error('Password must be at least 6 characters.');
   }
@@ -110,6 +125,7 @@ export function registerEmailUser(vault, { email, password, name }) {
 
 export function loginEmailUser(vault, { email, password }) {
   const normEmail = String(email || '').trim().toLowerCase();
+  assertEmailAllowed(normEmail);
   const db = vault.readAccounts();
   const user = db.users.find((u) => u.email === normEmail);
   if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
@@ -139,6 +155,7 @@ export async function verifyGoogleCredential(vault, credential, fetchImpl = fetc
   }
 
   const normEmail = info.email.toLowerCase();
+  assertEmailAllowed(normEmail);
   const db = vault.readAccounts();
   let user = db.users.find((u) => u.email === normEmail);
   if (!user) {

@@ -17,6 +17,7 @@ import {
   createPlaidLinkToken,
   exchangePlaidPublicToken,
   isPlaidConfigured,
+  removePlaidItem,
   syncPlaidItemIntoState
 } from './services/plaid.js';
 import { fetchQuotes } from './services/quotes.js';
@@ -171,12 +172,38 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     }
   });
 
+  // Anti-surprise-bill guardrails for Plaid Pay As You Go
+  const lastSyncByUser = new Map();
+  const linkTokenTimesByUser = new Map();
+  const getPlaidMaxItems = () => Math.max(1, Number(process.env.PLAID_MAX_ITEMS) || 10);
+  const getSyncCooldownMs = () => {
+    const raw = process.env.PLAID_SYNC_COOLDOWN_MINUTES;
+    const mins = raw === undefined || raw === '' ? 15 : Number(raw);
+    return Math.max(0, isNaN(mins) ? 15 : mins) * 60 * 1000;
+  };
+
   // Plaid Link
   app.post('/api/plaid/link-token', requireAuth, async (req, res) => {
     try {
+      const uid = req.user.uid;
+      const maxItems = getPlaidMaxItems();
+      const currentCount = vault.getSecrets(uid).plaidItems.length;
+      if (currentCount >= maxItems) {
+        return res.status(403).json({
+          error: `Reached Plaid institution limit (${maxItems}). Remove an old bank first or increase PLAID_MAX_ITEMS.`
+        });
+      }
+      const now = Date.now();
+      const recent = (linkTokenTimesByUser.get(uid) || []).filter((t) => now - t < 3600000);
+      if (recent.length >= 10) {
+        return res.status(429).json({ error: 'Too many Plaid link attempts in the last hour. Please wait before trying again.' });
+      }
+      recent.push(now);
+      linkTokenTimesByUser.set(uid, recent);
+
       const mode = req.body?.mode === 'brokerage' ? 'brokerage' : 'bank';
-      const data = await createPlaidLinkToken(req.user.uid, fetchImpl, mode);
-      res.json({ ok: true, link_token: data.link_token, expiration: data.expiration, mode });
+      const data = await createPlaidLinkToken(uid, fetchImpl, mode);
+      res.json({ ok: true, link_token: data.link_token, expiration: data.expiration, mode, maxItems, linkedPlaidCount: currentCount });
     } catch (err) {
       res.status(400).json({ error: err.message || 'Failed to create Plaid link token' });
     }
@@ -188,12 +215,26 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
       const { public_token, institution = 'Linked Institution' } = req.body || {};
       if (!public_token) return res.status(400).json({ error: 'public_token is required' });
 
+      const existingItems = vault.getSecrets(uid).plaidItems;
+      const duplicateOld = existingItems.find((x) => x.institution && x.institution.toLowerCase() === String(institution).toLowerCase());
+      const maxItems = getPlaidMaxItems();
+      if (!duplicateOld && existingItems.length >= maxItems) {
+        return res.status(403).json({ error: `Reached Plaid institution limit (${maxItems}).` });
+      }
+
       const exchanged = await exchangePlaidPublicToken(public_token, fetchImpl);
+      // If re-linking the same institution, remove the old Plaid item so Plaid stops billing for the duplicate!
+      if (duplicateOld && duplicateOld.itemId !== exchanged.item_id) {
+        try { await removePlaidItem(duplicateOld.accessToken, fetchImpl); } catch { /* best-effort remote revoke */ }
+        vault.removePlaidItem(duplicateOld.itemId, uid);
+      }
+
       const item = { itemId: exchanged.item_id, accessToken: exchanged.access_token, institution };
       vault.addPlaidItem(item, uid);
 
       const synced = await syncPlaidItemIntoState(vault.getState(uid) || {}, item, fetchImpl);
       vault.saveState(synced.state, uid);
+      lastSyncByUser.set(uid, Date.now());
 
       res.json({ ok: true, syncedAccounts: synced.syncedAccounts, syncedTransactions: synced.syncedTransactions, state: synced.state });
     } catch (err) {
@@ -201,10 +242,38 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     }
   });
 
-  // Sync all linked institutions + quotes for active user
+  // Unlink a Plaid bank & call Plaid /item/remove to stop monthly billing immediately
+  app.delete('/api/plaid/items/:itemId', requireAuth, async (req, res) => {
+    try {
+      const uid = req.user.uid;
+      const itemId = String(req.params.itemId || '').trim();
+      const removed = vault.removePlaidItem(itemId, uid);
+      if (removed?.accessToken) {
+        try { await removePlaidItem(removed.accessToken, fetchImpl); } catch { /* ignore if already revoked */ }
+      }
+      const curState = vault.getState(uid);
+      if (curState && Array.isArray(curState.connections)) {
+        curState.connections = curState.connections.filter((c) => c.id !== `conn-plaid-${itemId}`);
+        vault.saveState(curState, uid);
+      }
+      res.json({ ok: true, removed: Boolean(removed), linkedPlaidCount: vault.getSecrets(uid).plaidItems.length });
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'Failed to remove Plaid item' });
+    }
+  });
+
+  // Sync all linked institutions + quotes for active user (with cooldown guard)
   app.post('/api/sync', requireAuth, async (req, res) => {
     try {
       const uid = req.user.uid;
+      const cooldownMs = getSyncCooldownMs();
+      const last = lastSyncByUser.get(uid) || 0;
+      if (cooldownMs > 0 && Date.now() - last < cooldownMs) {
+        const waitMin = Math.max(1, Math.ceil((cooldownMs - (Date.now() - last)) / 60000));
+        return res.status(429).json({ error: `Already synced recently. Next refresh available in ${waitMin} min.` });
+      }
+      lastSyncByUser.set(uid, Date.now());
+
       let currentState = vault.getState(uid) || {};
       const secrets = vault.getSecrets(uid);
       let totalAccounts = 0, totalTx = 0;

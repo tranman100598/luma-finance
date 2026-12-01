@@ -135,6 +135,14 @@ export class EncryptedVault {
     this.writeAll(cur, userId);
   }
 
+  removePlaidItem(itemId, userId = 'default') {
+    const cur = this.readAll(userId);
+    const removed = cur.secrets.plaidItems.find((x) => x.itemId === itemId) || null;
+    cur.secrets.plaidItems = cur.secrets.plaidItems.filter((x) => x.itemId !== itemId);
+    this.writeAll(cur, userId);
+    return removed;
+  }
+
   getSecrets(userId = 'default') {
     return this.readAll(userId).secrets;
   }

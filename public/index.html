@@ -2316,7 +2316,22 @@
           }
         };
 
-        document.querySelectorAll('[data-del-c]').forEach((b) => { b.onclick = () => { state.connections = state.connections.filter((c) => c.id !== b.dataset.delC); saveState(); openModal('connect'); }; });
+        document.querySelectorAll('[data-del-c]').forEach((b) => {
+          b.onclick = async () => {
+            const cid = b.dataset.delC;
+            if (backendInfo.connected && cid.startsWith('conn-plaid-')) {
+              const itemId = cid.slice('conn-plaid-'.length);
+              const r = await apiFetch(`/api/plaid/items/${encodeURIComponent(itemId)}`, { method: 'DELETE' }).catch(() => null);
+              if (r?.ok) {
+                const d = await r.json().catch(() => ({}));
+                if (typeof d.linkedPlaidCount === 'number') backendInfo.linkedPlaidCount = d.linkedPlaidCount;
+                showToast('Bank unlinked from Plaid (billing stopped)');
+              }
+            }
+            state.connections = state.connections.filter((c) => c.id !== cid);
+            saveState(); openModal('connect');
+          };
+        });
         const bej = document.getElementById('bExJ'); if (bej) bej.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })); a.download = 'luma-backup.json'; a.click(); };
         const inj = document.getElementById('inJ'); if (inj) inj.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = hydrateRealState(JSON.parse(r.result)); state.onboardingComplete = true; saveState(); closeModal(); render(); showToast('Backup restored'); } catch { showToast('Invalid JSON file'); } }; r.readAsText(f); };
         const bOnb = document.getElementById('bRunOnboarding'); if (bOnb) bOnb.onclick = () => { state.onboardingComplete = false; onboardingStep = 1; saveState(); closeModal(); render(); };
@@ -2926,7 +2941,20 @@
         };
 
         document.querySelectorAll('[data-onb-del-c]').forEach((b) => {
-          b.onclick = () => { state.connections = state.connections.filter((c) => c.id !== b.dataset.onbDelC); saveState(); renderOnboarding(); };
+          b.onclick = async () => {
+            const cid = b.dataset.onbDelC;
+            if (backendInfo.connected && cid.startsWith('conn-plaid-')) {
+              const itemId = cid.slice('conn-plaid-'.length);
+              const r = await apiFetch(`/api/plaid/items/${encodeURIComponent(itemId)}`, { method: 'DELETE' }).catch(() => null);
+              if (r?.ok) {
+                const d = await r.json().catch(() => ({}));
+                if (typeof d.linkedPlaidCount === 'number') backendInfo.linkedPlaidCount = d.linkedPlaidCount;
+                showToast('Bank unlinked from Plaid (billing stopped)');
+              }
+            }
+            state.connections = state.connections.filter((c) => c.id !== cid);
+            saveState(); renderOnboarding();
+          };
         });
 
         const bpBank = document.getElementById('onbBtnPlaidBank');

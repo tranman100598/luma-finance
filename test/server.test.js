@@ -237,3 +237,83 @@ test('Email+Password and Google Sign-In isolate encrypted user vaults', async ()
     server.close();
   }
 });
+
+test('Plaid billing guardrails enforce ALLOWED_EMAILS, PLAID_MAX_ITEMS, /item/remove, and sync cooldown', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'luma-guard-'));
+  const vault = new EncryptedVault(dir);
+  process.env.ALLOWED_EMAILS = 'owner@gmail.com';
+  process.env.PLAID_CLIENT_ID = 'test-client';
+  process.env.PLAID_SECRET = 'test-secret';
+  process.env.PLAID_MAX_ITEMS = '1';
+  process.env.PLAID_SYNC_COOLDOWN_MINUTES = '15';
+
+  const plaidCalls = [];
+  const mockFetch = async (url, opts) => {
+    const u = String(url);
+    plaidCalls.push({ url: u, body: opts?.body ? JSON.parse(opts.body) : null });
+    if (u.endsWith('/link/token/create')) return { ok: true, json: async () => ({ link_token: 'link-sandbox-123', expiration: '2099-01-01' }) };
+    if (u.endsWith('/item/public_token/exchange')) return { ok: true, json: async () => ({ item_id: 'item-chase-1', access_token: 'access-sandbox-1' }) };
+    if (u.endsWith('/accounts/get')) return { ok: true, json: async () => ({ accounts: [{ account_id: 'a1', name: 'Checking', type: 'depository', balances: { current: 1000 } }] }) };
+    if (u.endsWith('/item/remove')) return { ok: true, json: async () => ({ request_id: 'req-rm' }) };
+    return { ok: false, status: 400, json: async () => ({ error_message: 'not supported' }) };
+  };
+
+  const app = createApp({ vault, fetchImpl: mockFetch });
+  const server = app.listen(0);
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Stranger blocked by ALLOWED_EMAILS
+    const stranger = await fetch(`${base}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Stranger', email: 'stranger@evil.com', password: 'password123' })
+    });
+    assert.equal(stranger.status, 400);
+
+    // 2. Owner allowed
+    const owner = await fetch(`${base}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Owner', email: 'owner@gmail.com', password: 'password123' })
+    });
+    assert.equal(owner.status, 201);
+    const cookie = owner.headers.get('set-cookie').split(';')[0];
+
+    // 3. Link 1st bank succeeds
+    const lt1 = await fetch(`${base}/api/plaid/link-token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ mode: 'brokerage' })
+    });
+    assert.equal(lt1.status, 200);
+    assert.deepEqual(plaidCalls[0].body.products, ['investments']);
+
+    const ex1 = await fetch(`${base}/api/plaid/exchange`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ public_token: 'pub-1', institution: 'Chase' })
+    });
+    assert.equal(ex1.status, 200);
+
+    // 4. 2nd link token blocked by PLAID_MAX_ITEMS=1
+    const lt2 = await fetch(`${base}/api/plaid/link-token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ mode: 'bank' })
+    });
+    assert.equal(lt2.status, 403);
+
+    // 5. Immediate /api/sync blocked by 15-min cooldown
+    const sync1 = await fetch(`${base}/api/sync`, { method: 'POST', headers: { Cookie: cookie } });
+    assert.equal(sync1.status, 429);
+
+    // 6. DELETE /api/plaid/items/item-chase-1 calls Plaid /item/remove to stop billing!
+    const del = await fetch(`${base}/api/plaid/items/item-chase-1`, { method: 'DELETE', headers: { Cookie: cookie } });
+    assert.equal(del.status, 200);
+    assert.equal(plaidCalls.some((c) => c.url.endsWith('/item/remove')), true);
+  } finally {
+    delete process.env.ALLOWED_EMAILS;
+    delete process.env.PLAID_CLIENT_ID;
+    delete process.env.PLAID_SECRET;
+    delete process.env.PLAID_MAX_ITEMS;
+    delete process.env.PLAID_SYNC_COOLDOWN_MINUTES;
+    server.close();
+  }
+});
