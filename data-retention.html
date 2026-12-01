@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Retention and Disposal Policy — Pence</title>
+  <style>
+    :root { --bg: #f6f7f9; --surface: #ffffff; --ink: #111827; --muted: #5b6472; --line: #e5e7eb; --accent: #3b82f6; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0c0d10; --surface: #15181e; --ink: #f3f4f6; --muted: #9ca3af; --line: #232833; --accent: #60a5fa; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 36px 20px 64px; }
+    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; text-decoration: none; color: var(--ink); }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); }
+    .actions { display: flex; align-items: center; gap: 10px; }
+    .btn { font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+    h1 { margin: 0 0 6px; font-size: 25px; letter-spacing: -0.02em; }
+    h2 { margin: 26px 0 8px; font-size: 16px; }
+    h3 { margin: 16px 0 6px; font-size: 14px; }
+    p, li, td, th { font-size: 14px; color: var(--muted); }
+    strong, th { color: var(--ink); }
+    ul, ol { padding-left: 18px; margin: 8px 0; }
+    li { margin-bottom: 6px; }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+    th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    code { font-size: 12px; background: rgba(127,127,127,0.12); padding: 1px 5px; border-radius: 5px; color: var(--ink); }
+    @media print {
+      body { background: #fff; color: #000; }
+      .top .actions { display: none; }
+      .card { border: none; padding: 0; }
+      p, li, td, th { color: #222; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <a href="./" class="brand"><span class="dot"></span>Pence</a>
+      <div class="actions">
+        <a href="./privacy.html" class="btn">Privacy Policy</a>
+        <button type="button" onclick="window.print()" class="btn btn-primary">Print / Save as PDF</button>
+      </div>
+    </div>
+
+    <main class="card">
+      <h1>Data Retention and Disposal Policy</h1>
+      <div class="meta">Effective Date: December 1, 2026 · Last Reviewed: December 1, 2026 · Review Cadence: Annual</div>
+
+      <h2>1. Purpose &amp; Scope</h2>
+      <p>This Data Retention and Disposal Policy establishes how <strong>Pence</strong> retains, protects, revokes, and permanently disposes of user account credentials and consumer financial data retrieved via the <strong>Plaid API</strong> (<code>Transactions</code>, <code>Investments</code>, and <code>Liabilities</code>) or uploaded directly by the user. Pence is a read-only personal financial advisor web application; it does not sell, share, or monetize consumer data and does not initiate payments or money movement.</p>
+
+      <h2>2. Retention Schedule</h2>
+      <table>
+        <thead>
+          <tr><th>Data Category</th><th>Storage &amp; Protection</th><th>Retention Period</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>User Account Identity</strong><br/>Name, email, salted <code>scrypt</code> password hash or Google ID</td>
+            <td>Encrypted at rest (<code>AES-256-GCM</code>) in <code>accounts.enc.json</code></td>
+            <td>While account is active; deleted upon user erasure request</td>
+          </tr>
+          <tr>
+            <td><strong>Plaid Access Tokens &amp; Item IDs</strong></td>
+            <td>Encrypted at rest (<code>AES-256-GCM</code>) in per-user vault</td>
+            <td>Only while bank remains linked; <strong>immediately revoked and deleted</strong> on unlink</td>
+          </tr>
+          <tr>
+            <td><strong>Financial Account Data</strong><br/>Balances, transactions, holdings, liabilities, goals, budgets</td>
+            <td>Encrypted at rest (<code>AES-256-GCM</code>) in isolated per-user vault</td>
+            <td>While account is active; <strong>immediately erased</strong> upon Clear All Data or account deletion</td>
+          </tr>
+          <tr>
+            <td><strong>Session Cookies</strong><br/><code>pence_session</code> (HMAC-SHA256 signed)</td>
+            <td><code>HttpOnly; Secure; SameSite=Lax</code> cookie</td>
+            <td>Up to 30 days or immediately cleared on Sign Out</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>3. Data Disposal &amp; Revocation Procedures</h2>
+      <h3>A. Bank Unlinking &amp; Duplicate Replacement</h3>
+      <p>Whenever a user removes a Plaid-linked institution in Pence (<code>DELETE /api/plaid/items/:itemId</code>) or re-links an institution:</p>
+      <ol>
+        <li>Pence immediately calls Plaid's <code>/item/remove</code> endpoint to invalidate the access token on Plaid's servers and halt ongoing data access and billing.</li>
+        <li>Pence deletes the token and Item metadata from the user's encrypted vault and atomically rewrites the encrypted vault file.</li>
+      </ol>
+
+      <h3>B. User-Initiated Data Erasure &amp; Crypto-Shredding</h3>
+      <ol>
+        <li>Users may select <strong>Backup &amp; Reset → Clear All Data</strong> at any time to immediately erase all financial data from their encrypted vault and browser storage.</li>
+        <li>All server-side vaults are encrypted with <code>AES-256-GCM</code>. Deleting the encrypted vault files and/or rotating or destroying <code>PENCE_ENCRYPTION_KEY</code> renders all historical ciphertext cryptographically unrecoverable.</li>
+      </ol>
+
+      <h3>C. Server Decommissioning</h3>
+      <p>If the Pence backend is decommissioned, all active Plaid Items are revoked via <code>/item/remove</code>, persistent volumes on the hosting provider (Render) are permanently deleted, and encryption keys are destroyed.</p>
+
+      <h2>4. Compliance &amp; Periodic Review</h2>
+      <p>Pence practices strict data minimization, TLS 1.2+ encryption in transit, and AES-256-GCM encryption at rest. This policy is reviewed at least <strong>annually</strong> and updated whenever infrastructure, data handling, or applicable privacy laws (including CCPA/CPRA) change.</p>
+    </main>
+  </div>
+</body>
+</html>
