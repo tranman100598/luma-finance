@@ -537,7 +537,7 @@
         };
       }
 
-      let backendInfo = { connected: false, plaidConfigured: false, simplefinConfigured: false, googleClientId: null, linkedSimpleFINCount: 0, linkedPlaidCount: 0 };
+      let backendInfo = { connected: false, plaidConfigured: false, plaidEnv: 'sandbox', googleClientId: null, linkedPlaidCount: 0 };
       let currentUser = loadLocalSession();
       let authModalTab = 'signin';
       let authGateError = '';
@@ -646,8 +646,7 @@
             backendInfo = {
               connected: true,
               plaidConfigured: !!info.plaidConfigured,
-              simplefinConfigured: !!info.simplefinConfigured,
-              linkedSimpleFINCount: Number(info.linkedSimpleFINCount) || 0,
+              plaidEnv: info.plaidEnv || 'sandbox',
               linkedPlaidCount: Number(info.linkedPlaidCount) || 0,
               googleClientId: info.googleClientId || null
             };
@@ -899,12 +898,16 @@
         return { ok: false, institution: inst, addedTx: 0, addedHoldings: 0, addedAccounts: 0, addedSubs: 0 };
       }
 
-      async function launchPlaidLink(onDone) {
-        if (!backendInfo.connected) return showToast('Connect your Luma backend server first to launch live Plaid Link.');
-        if (!backendInfo.plaidConfigured) return showToast('Add PLAID_CLIENT_ID & PLAID_SECRET on your Luma server to enable Plaid.');
+      async function launchPlaidLink(mode = 'bank', onDone = null) {
+        if (!backendInfo.connected) return showToast('Open your Render Luma URL (or connect your backend URL) to launch Plaid.');
+        if (!backendInfo.plaidConfigured) return showToast('Add PLAID_CLIENT_ID & PLAID_SECRET in Render Environment settings first.');
         if (!window.Plaid?.create) return showToast('Plaid Link SDK still loading — try again in a second.');
         try {
-          const r = await apiFetch('/api/plaid/link-token', { method: 'POST' });
+          const r = await apiFetch('/api/plaid/link-token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode })
+          });
           const d = await r.json();
           if (!r.ok || !d.link_token) return showToast(d.error || 'Could not start Plaid Link');
           const handler = window.Plaid.create({
@@ -920,9 +923,10 @@
                 const keepOnb = state.onboardingComplete;
                 state = hydrateRealState(exData.state);
                 state.onboardingComplete = keepOnb;
+                backendInfo.linkedPlaidCount = (backendInfo.linkedPlaidCount || 0) + 1;
                 detectSubscriptionsFromTransactions(state.transactions);
                 saveState();
-                showToast(`Connected ${instName} (${exData.syncedAccounts || 0} accounts)`);
+                showToast(`Connected ${instName} via Plaid (${exData.syncedAccounts || 0} accounts)`);
                 if (onDone) onDone();
                 else render();
               } else {
@@ -1257,7 +1261,7 @@
               <section class="sheet p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div class="text-sm font-bold">Connect your bank or import real statements</div>
-                  <p class="text-xs muted mt-0.5">Link via Plaid or SimpleFIN, or upload CSV / OFX statements from Chase, Amex, Vanguard, or Morgan Stanley to populate your real dashboard.</p>
+                  <p class="text-xs muted mt-0.5">Connect your banks &amp; brokerages with Plaid (Chase, Amex, Vanguard, Morgan Stanley, Fidelity) or upload CSV / OFX statements.</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                   <button type="button" data-open-modal="connect" class="btn-primary py-2 px-3.5 text-xs">Connect Bank</button>
@@ -2051,47 +2055,50 @@
             <button type="submit" class="btn-primary w-full py-2.5">Add Account</button>
           </form>`;
         } else if (type === 'connect') {
-          const hasLiveSync = backendInfo.connected && (backendInfo.simplefinConfigured || backendInfo.linkedPlaidCount > 0 || backendInfo.linkedSimpleFINCount > 0);
-          h = `${head('Connect Banks & Brokerages', backendInfo.connected ? 'Encrypted Luma backend connected — live Plaid & SimpleFIN active.' : 'Upload real CSV / OFX bank statements now, or connect your Luma server for automatic Plaid & SimpleFIN sync.')}<div class="space-y-4">
+          const hasLiveSync = backendInfo.connected && backendInfo.linkedPlaidCount > 0;
+          const plaidStatus = backendInfo.plaidConfigured
+            ? `Plaid ${backendInfo.plaidEnv === 'production' ? 'Production' : 'Sandbox'} Ready`
+            : backendInfo.connected ? 'Add Plaid Keys in Render' : 'Connect Server for Live Plaid';
+          h = `${head('Connect Banks & Brokerages', plaidStatus)}<div class="space-y-4">
             ${(state.connections || []).length ? `
               <div class="divide-y" style="border-color: var(--line);">
-                ${state.connections.map((c) => `<div class="py-2 flex justify-between items-center text-xs"><span><strong>${esc(c.institution)}</strong> <span class="muted">· ${esc(c.provider || 'Linked')} · ${(c.accounts || []).join(', ')}</span></span><button type="button" data-del-c="${c.id}" class="muted cursor-pointer px-1">×</button></div>`).join('')}
+                ${state.connections.map((c) => `<div class="py-2 flex justify-between items-center text-xs"><span><strong>${esc(c.institution)}</strong> <span class="muted">· ${esc(c.provider || 'Plaid')} · ${(c.accounts || []).join(', ')}</span></span><button type="button" data-del-c="${c.id}" class="muted cursor-pointer px-1">×</button></div>`).join('')}
               </div>
             ` : ''}
 
-            ${hasLiveSync ? `<button type="button" id="btnSyncNow" class="btn-primary w-full py-2 text-xs">Sync All Linked Accounts Now</button>` : ''}
+            ${hasLiveSync ? `<button type="button" id="btnSyncNow" class="btn-primary w-full py-2 text-xs">Sync All Plaid Accounts Now</button>` : ''}
 
-            <!-- Plaid Official OAuth -->
+            <!-- Plaid Official OAuth (Bank/Card + Brokerage) -->
             <div class="space-y-2 pt-1">
-              <button type="button" id="btnPlaidConnect" class="${backendInfo.plaidConfigured ? 'btn-primary' : 'btn-ghost'} w-full py-2.5 text-xs">
-                ${backendInfo.plaidConfigured ? 'Connect Bank / Brokerage with Plaid' : 'Plaid OAuth (Requires Luma Server + Plaid Keys)'}
+              <button type="button" id="btnPlaidBank" class="${backendInfo.plaidConfigured ? 'btn-primary' : 'btn-ghost'} w-full py-2.5 text-xs">
+                ${backendInfo.plaidConfigured ? 'Connect Bank or Credit Card (Plaid)' : 'Connect Bank / Card with Plaid (Add Keys in Render)'}
               </button>
-              <form id="fSF" class="flex gap-2">
-                <input name="setupToken" placeholder="Paste SimpleFIN Bridge Setup Token..." required class="field py-2 text-xs flex-1"/>
-                <button type="submit" class="btn-primary py-2 px-3 text-xs">Link</button>
-              </form>
+              <button type="button" id="btnPlaidBrokerage" class="btn-ghost w-full py-2.5 text-xs">
+                Connect Brokerage / Stocks (Plaid — Vanguard, Morgan Stanley, Fidelity)
+              </button>
             </div>
 
-            <!-- Real CSV / OFX / QFX Import (works immediately in browser) -->
-            <div class="p-3.5 rounded-xl border space-y-2" style="background: var(--bg); border-color: var(--line);">
+            <!-- Real CSV / OFX / QFX Import (optional offline backup) -->
+            <div class="p-3.5 rounded-xl border space-y-1.5" style="background: var(--bg); border-color: var(--line);">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <div class="text-xs font-semibold">Upload Real Statements (CSV / OFX / QFX)</div>
-                  <div class="text-xs muted">Chase, BofA, Amex, Vanguard, Morgan Stanley, Fidelity</div>
+                  <div class="text-xs font-semibold">Upload Statements (CSV / OFX / QFX)</div>
+                  <div class="text-xs muted">Optional manual import for any account</div>
                 </div>
-                <label class="btn-primary py-1.5 px-3 text-xs cursor-pointer shrink-0">Upload<input id="inStmt" type="file" accept=".csv,.ofx,.qfx" multiple class="hidden"/></label>
+                <label class="btn-ghost py-1.5 px-3 text-xs cursor-pointer shrink-0">Upload<input id="inStmt" type="file" accept=".csv,.ofx,.qfx" multiple class="hidden"/></label>
               </div>
-              <div class="text-xs muted">Auto-imports holdings, transactions, OFX balances & detects real subscriptions.</div>
             </div>
 
-            <!-- Optional Luma Backend Server URL (for static GitHub Pages -> Render/self-hosted) -->
-            <form id="fBackendUrl" class="pt-2 border-t space-y-2" style="border-color: var(--line);">
-              <div class="text-xs font-semibold">Luma Backend Server URL <span class="font-normal muted">(optional for live bank APIs)</span></div>
-              <div class="flex gap-2">
-                <input name="url" type="url" value="${esc(getBackendBaseUrl())}" placeholder="https://your-luma-server.onrender.com" class="field py-1.5 text-xs flex-1"/>
-                <button type="submit" class="btn-ghost py-1.5 px-3 text-xs">Save</button>
-              </div>
-            </form>
+            <!-- Optional Luma Backend Server URL (if viewing GitHub Pages instead of Render URL directly) -->
+            ${!backendInfo.connected ? `
+              <form id="fBackendUrl" class="pt-2 border-t space-y-2" style="border-color: var(--line);">
+                <div class="text-xs font-semibold">Render Backend URL <span class="font-normal muted">(or open your Render URL directly)</span></div>
+                <div class="flex gap-2">
+                  <input name="url" type="url" value="${esc(getBackendBaseUrl())}" placeholder="https://luma-finance.onrender.com" class="field py-1.5 text-xs flex-1"/>
+                  <button type="submit" class="btn-ghost py-1.5 px-3 text-xs">Save</button>
+                </div>
+              </form>
+            ` : ''}
           </div>`;
         } else if (type === 'data') {
           h = `${head('Backup & Workspace')}<div class="space-y-2.5">
@@ -2273,18 +2280,14 @@
         const fgc = document.getElementById('fGC'); if (fgc) fgc.onsubmit = (e) => { e.preventDefault(); const g = state.goals.find((x) => x.id === fgc.dataset.id); if (g) g.currentAmount += parseFloat(new FormData(fgc).get('amount')) || 0; saveState(); closeModal(); render(); };
         const fdp = document.getElementById('fDP'); if (fdp) fdp.onsubmit = (e) => { e.preventDefault(); const d = state.debts.find((x) => x.id === fdp.dataset.id); if (d) { d.balance = Math.max(0, d.balance - (parseFloat(new FormData(fdp).get('amount')) || 0)); if (d.balance <= 0.01) state.debts = state.debts.filter((x) => x.id !== d.id); } saveState(); closeModal(); render(); };
 
-        const bPlaid = document.getElementById('btnPlaidConnect');
-        if (bPlaid) bPlaid.onclick = () => launchPlaidLink(() => { closeModal(); render(); });
+        const bPlaidBank = document.getElementById('btnPlaidBank');
+        if (bPlaidBank) bPlaidBank.onclick = () => launchPlaidLink('bank', () => { closeModal(); render(); });
+
+        const bPlaidBrok = document.getElementById('btnPlaidBrokerage');
+        if (bPlaidBrok) bPlaidBrok.onclick = () => launchPlaidLink('brokerage', () => { closeModal(); render(); });
 
         const bSync = document.getElementById('btnSyncNow');
         if (bSync) bSync.onclick = () => syncAllLinkedBanks(() => { closeModal(); render(); });
-
-        const fsf = document.getElementById('fSF');
-        if (fsf) fsf.onsubmit = async (e) => {
-          e.preventDefault();
-          const token = String(new FormData(fsf).get('setupToken') || '').trim();
-          await connectSimpleFINToken(token, () => { closeModal(); render(); });
-        };
 
         const fbu = document.getElementById('fBackendUrl');
         if (fbu) fbu.onsubmit = async (e) => {
@@ -2780,50 +2783,48 @@
                   </div>
                 ` : ''}
 
-                <!-- Option 1: Direct Live Bank Sync (Plaid & SimpleFIN) -->
+                <!-- Option 1: Direct Live Bank & Brokerage Sync via Plaid -->
                 <section class="sheet p-5 space-y-4">
                   <div class="flex items-start justify-between gap-3">
                     <div>
-                      <h2 class="display-font text-base font-bold">Automatic Bank &amp; Brokerage Sync</h2>
-                      <p class="text-xs muted mt-0.5">Connect Chase, Bank of America, Amex, Vanguard, Morgan Stanley, Fidelity &amp; 12,000+ institutions securely.</p>
+                      <h2 class="display-font text-base font-bold">Connect Automatically with Plaid</h2>
+                      <p class="text-xs muted mt-0.5">Securely sign into Chase, Bank of America, Amex, Vanguard, Morgan Stanley, Fidelity &amp; 12,000+ institutions.</p>
                     </div>
-                    <span class="text-xs font-semibold shrink-0" style="color: ${backendInfo.connected ? 'var(--pos)' : 'var(--muted)'};">
-                      ${backendInfo.connected ? '● Server Live' : '○ Server Optional'}
+                    <span class="text-xs font-semibold shrink-0" style="color: ${backendInfo.plaidConfigured ? 'var(--pos)' : 'var(--muted)'};">
+                      ${backendInfo.plaidConfigured ? `● Plaid ${backendInfo.plaidEnv === 'production' ? 'Live' : 'Sandbox'}` : backendInfo.connected ? '○ Add Plaid Keys' : '○ Server Needed'}
                     </span>
                   </div>
 
-                  <div class="space-y-2.5">
-                    <button type="button" id="onbBtnPlaid" class="${backendInfo.plaidConfigured ? 'btn-primary' : 'btn-ghost'} w-full py-2.5 text-sm">
-                      ${backendInfo.plaidConfigured ? 'Connect Bank with Plaid OAuth' : 'Connect with Plaid OAuth (Needs Luma Server + Plaid Keys)'}
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" id="onbBtnPlaidBank" class="${backendInfo.plaidConfigured ? 'btn-primary' : 'btn-ghost'} w-full py-2.5 text-xs">
+                      Connect Bank / Credit Card (Plaid)
                     </button>
-
-                    <form id="onbFormSF" class="flex flex-col sm:flex-row gap-2">
-                      <input name="setupToken" required placeholder="Or paste SimpleFIN Bridge Setup Token (beta-bridge.simplefin.org)..." class="field py-2 text-xs flex-1"/>
-                      <button type="submit" class="btn-primary py-2 px-4 text-xs shrink-0">Link SimpleFIN</button>
-                    </form>
+                    <button type="button" id="onbBtnPlaidBrokerage" class="btn-ghost w-full py-2.5 text-xs">
+                      Connect Brokerage / Stocks (Plaid)
+                    </button>
                   </div>
 
                   ${!backendInfo.connected ? `
                     <div class="pt-2 border-t" style="border-color: var(--line);">
                       <button type="button" id="btnToggleServerCfg" class="text-xs font-semibold cursor-pointer" style="color: var(--accent);">
-                        ${showServerConfig ? 'Hide backend server URL' : 'Have a deployed Luma backend URL (Render / Railway / self-hosted)? Connect it here'}
+                        ${showServerConfig ? 'Hide Render backend URL' : 'Using GitHub Pages? Paste your Render URL here (or open your Render URL directly)'}
                       </button>
                       <form id="onbFormServerUrl" class="${showServerConfig ? 'flex' : 'hidden'} gap-2 mt-2.5">
-                        <input name="url" type="url" value="${esc(getBackendBaseUrl())}" placeholder="https://your-luma-server.onrender.com" class="field py-1.5 text-xs flex-1"/>
+                        <input name="url" type="url" value="${esc(getBackendBaseUrl())}" placeholder="https://luma-finance.onrender.com" class="field py-1.5 text-xs flex-1"/>
                         <button type="submit" class="btn-primary py-1.5 px-3 text-xs">Connect</button>
                       </form>
                     </div>
                   ` : ''}
                 </section>
 
-                <!-- Option 2: Upload Real Bank / Brokerage Statements (Works Immediately in Browser) -->
+                <!-- Option 2: Upload Real Bank / Brokerage Statements (Backup) -->
                 <section class="sheet p-5 space-y-3">
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 class="display-font text-base font-bold">Upload Real Bank &amp; Brokerage Statements</h2>
-                      <p class="text-xs muted mt-0.5">Works immediately right now. Drop CSV, OFX, or QFX exports from Chase, Amex, BofA, Vanguard, Morgan Stanley, or Fidelity — Luma imports balances, transactions, holdings &amp; detects subscriptions automatically.</p>
+                      <h2 class="display-font text-base font-bold">Upload Real Statements (CSV / OFX)</h2>
+                      <p class="text-xs muted mt-0.5">Optional backup: drop CSV, OFX, or QFX exports from your bank or brokerage to import transactions, holdings &amp; auto-detect subscriptions.</p>
                     </div>
-                    <label class="btn-primary py-2.5 px-4 text-xs cursor-pointer shrink-0 text-center">
+                    <label class="btn-ghost py-2 px-4 text-xs cursor-pointer shrink-0 text-center">
                       Upload CSV / OFX
                       <input id="onbInputStmt" type="file" accept=".csv,.ofx,.qfx" multiple class="hidden"/>
                     </label>
@@ -2834,7 +2835,7 @@
                 <section class="sheet p-5 space-y-3">
                   <div>
                     <h2 class="display-font text-base font-bold">Add a Real Account Balance</h2>
-                    <p class="text-xs muted mt-0.5">Add checking, savings, retirement, or credit card balances directly if your bank CSV doesn't include them.</p>
+                    <p class="text-xs muted mt-0.5">Add checking, savings, retirement, or credit card balances directly if needed.</p>
                   </div>
                   <form id="onbFormAccount" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                     <input name="name" required placeholder="e.g. Chase Checking" class="field py-2 text-xs sm:col-span-5"/>
@@ -2916,6 +2917,7 @@
         const bso = document.getElementById('btnOnbSignOut');
         if (bso) bso.onclick = async () => {
           if (backendInfo.connected) { await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
+          try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch {}
           const mode = state.uiMode || loadSavedMode();
           saveLocalSession(null);
           state = { ...createEmptyState(), uiMode: mode };
@@ -2927,15 +2929,11 @@
           b.onclick = () => { state.connections = state.connections.filter((c) => c.id !== b.dataset.onbDelC); saveState(); renderOnboarding(); };
         });
 
-        const bp = document.getElementById('onbBtnPlaid');
-        if (bp) bp.onclick = () => launchPlaidLink(() => renderOnboarding());
+        const bpBank = document.getElementById('onbBtnPlaidBank');
+        if (bpBank) bpBank.onclick = () => launchPlaidLink('bank', () => renderOnboarding());
 
-        const fsf = document.getElementById('onbFormSF');
-        if (fsf) fsf.onsubmit = async (e) => {
-          e.preventDefault();
-          const token = String(new FormData(fsf).get('setupToken') || '').trim();
-          await connectSimpleFINToken(token, () => renderOnboarding());
-        };
+        const bpBrok = document.getElementById('onbBtnPlaidBrokerage');
+        if (bpBrok) bpBrok.onclick = () => launchPlaidLink('brokerage', () => renderOnboarding());
 
         const btCfg = document.getElementById('btnToggleServerCfg');
         if (btCfg) btCfg.onclick = () => { showServerConfig = !showServerConfig; renderOnboarding(); };

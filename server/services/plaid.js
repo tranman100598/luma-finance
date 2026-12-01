@@ -37,19 +37,20 @@ async function plaidPost(endpoint, body, fetchImpl = fetch) {
   return data;
 }
 
-export async function createPlaidLinkToken(userId = 'luma-owner', fetchImpl = fetch) {
-  return plaidPost(
-    '/link/token/create',
-    {
-      user: { client_user_id: userId },
-      client_name: 'Luma Personal Finance',
-      products: ['transactions'],
-      optional_products: ['investments', 'liabilities'],
-      country_codes: ['US'],
-      language: 'en'
-    },
-    fetchImpl
-  );
+export async function createPlaidLinkToken(userId = 'luma-owner', fetchImpl = fetch, mode = 'bank') {
+  const isBrokerage = mode === 'brokerage';
+  const payload = {
+    user: { client_user_id: userId },
+    client_name: 'Luma Personal Finance',
+    products: isBrokerage ? ['investments'] : ['transactions'],
+    optional_products: isBrokerage ? ['transactions'] : ['investments', 'liabilities'],
+    country_codes: ['US'],
+    language: 'en'
+  };
+  const redirectUri = (process.env.PLAID_REDIRECT_URI || '').trim();
+  if (redirectUri) payload.redirect_uri = redirectUri;
+
+  return plaidPost('/link/token/create', payload, fetchImpl);
 }
 
 export async function exchangePlaidPublicToken(publicToken, fetchImpl = fetch) {
@@ -58,7 +59,7 @@ export async function exchangePlaidPublicToken(publicToken, fetchImpl = fetch) {
 
 export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
   const next = structuredClone(state || {});
-  next.isSample = false;
+  delete next.isSample;
   next.assets = next.assets || [];
   next.debts = next.debts || [];
   next.holdings = next.holdings || [];

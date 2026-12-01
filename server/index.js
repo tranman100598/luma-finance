@@ -174,8 +174,9 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   // Plaid Link
   app.post('/api/plaid/link-token', requireAuth, async (req, res) => {
     try {
-      const data = await createPlaidLinkToken(req.user.uid, fetchImpl);
-      res.json({ ok: true, link_token: data.link_token, expiration: data.expiration });
+      const mode = req.body?.mode === 'brokerage' ? 'brokerage' : 'bank';
+      const data = await createPlaidLinkToken(req.user.uid, fetchImpl, mode);
+      res.json({ ok: true, link_token: data.link_token, expiration: data.expiration, mode });
     } catch (err) {
       res.status(400).json({ error: err.message || 'Failed to create Plaid link token' });
     }
