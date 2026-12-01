@@ -3417,7 +3417,10 @@
                 <button type="button" id="gateToggleTab" class="font-semibold ml-1 cursor-pointer" style="color: var(--accent);">${isReg ? 'Sign in' : 'Create an account'}</button>
               </div>
 
-              <p class="text-center text-xs muted">Sign in required to access your dashboard and saved financial data.</p>
+              <p class="text-center text-xs muted">
+                By signing in, you consent to Pence storing and processing your account &amp; financial data per our
+                <a href="./privacy.html" target="_blank" rel="noopener" class="underline font-medium" style="color: var(--accent);">Privacy &amp; Data Deletion Policy</a>.
+              </p>
             </div>
           </div>
         `;
@@ -3730,7 +3733,11 @@
 
                 <!-- Footer Controls -->
                 <div class="flex items-center justify-between pt-2">
-                  <button type="button" id="onbSkipAll" class="text-xs font-medium muted hover:underline cursor-pointer">I'll connect later</button>
+                  <div class="flex items-center gap-3 text-xs muted">
+                    <button type="button" id="onbSkipAll" class="font-medium hover:underline cursor-pointer">I'll connect later</button>
+                    <span>·</span>
+                    <a href="./privacy.html" target="_blank" rel="noopener" class="hover:underline">Privacy Policy</a>
+                  </div>
                   <button type="button" id="onbNextStep" class="btn-primary py-2.5 px-6 text-sm">${hasRealData ? 'Continue to Pay & State →' : 'Continue →'}</button>
                 </div>
               ` : `
