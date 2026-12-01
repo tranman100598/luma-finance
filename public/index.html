@@ -457,11 +457,112 @@
       ];
 
       const TABS = [
-        { id: 'home', label: 'Home', title: 'Overview', icon: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/>' },
-        { id: 'pay', label: 'Pay', title: 'Pay & Bonuses', icon: '<rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/>' },
-        { id: 'spending', label: 'Spending', title: 'Spending & Bills', icon: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/>' },
-        { id: 'plan', label: 'Plan', title: 'Goals & Debt', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>' },
-        { id: 'wealth', label: 'Investing', title: 'Stocks & Net Worth', icon: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>' }
+        { id: 'home', label: 'Home', short: 'Home', title: 'Overview', icon: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/>' },
+        { id: 'pay', label: 'Pay', short: 'Pay', title: 'Pay & Bonuses', icon: '<rect x="2" y="5" width="20" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/>' },
+        { id: 'spending', label: 'Spending', short: 'Spend', title: 'Spending & Bills', icon: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/>' },
+        { id: 'cards', label: 'Cards', short: 'Cards', title: 'Cards & Coupon Book', icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>' },
+        { id: 'plan', label: 'Plan', short: 'Plan', title: 'Goals & Debt', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>' },
+        { id: 'wealth', label: 'Investing', short: 'Invest', title: 'Stocks & Net Worth', icon: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>' }
+      ];
+
+      // Built-in US Credit Card Rewards & Coupon Book Library (editable + auto-detected from Plaid/CSV)
+      const CARD_TEMPLATES = [
+        {
+          id: 'amex-plat', name: 'Amex Platinum', issuer: 'American Express', annualFee: 895, rewardName: 'Amex MR pts', cpp: 2.0,
+          detectRe: /(?:amex|american express).*platinum|platinum card/i,
+          multipliers: ['5x Flights (Direct / Amex Travel)', '5x Prepaid Hotels (Amex Travel)', '1x Everything Else'],
+          benefits: [
+            { name: 'Lululemon Credit', amount: 75, cadence: 'quarterly', merchants: ['lululemon'], offerNote: '$75/quarter at lululemon stores & lululemon.com' },
+            { name: 'Resy Dining Credit', amount: 100, cadence: 'quarterly', merchants: ['resy'], offerNote: '$100/quarter at eligible U.S. Resy restaurants' },
+            { name: 'Fine Hotels + Resorts / Hotel Credit', amount: 300, cadence: 'semiannual', merchants: ['amex travel', 'fine hotels', 'fhr'], offerNote: '$300 every 6 months on prepaid FHR or Hotel Collection stays' },
+            { name: 'Digital Entertainment Credit', amount: 25, cadence: 'monthly', merchants: ['disney', 'hulu', 'espn', 'nytimes', 'new york times', 'peacock', 'wsj', 'wall street journal', 'youtube', 'paramount'], offerNote: '$25/mo on Disney+, Hulu, ESPN+, NYT, WSJ, Peacock, YouTube, Paramount+' },
+            { name: 'Uber Cash', amount: 15, cadence: 'monthly', merchants: ['uber'], offerNote: '$15/mo Uber Cash (+$20 bonus in Dec)' },
+            { name: 'Walmart+ Membership', amount: 12.95, cadence: 'monthly', merchants: ['walmart+', 'walmart plus', 'wmt plus'], offerNote: 'Monthly Walmart+ membership credit' },
+            { name: 'Saks Fifth Avenue Credit', amount: 50, cadence: 'semiannual', merchants: ['saks'], offerNote: '$50 Jan–Jun & $50 Jul–Dec at Saks' },
+            { name: 'Airline Fee Credit', amount: 200, cadence: 'annual', merchants: ['delta', 'united', 'american air', 'southwest', 'jetblue', 'alaska air', 'airline'], offerNote: '$200/yr incidental fees on selected airline' },
+            { name: 'CLEAR+ Credit', amount: 209, cadence: 'annual', merchants: ['clearme', 'clear plus'], offerNote: 'Up to $209/yr CLEAR+ membership' },
+            { name: 'Oura Ring Credit', amount: 200, cadence: 'annual', merchants: ['oura'], offerNote: 'Up to $200/yr at ouraring.com' },
+            { name: 'Uber One Credit', amount: 120, cadence: 'annual', merchants: ['uber one'], offerNote: 'Up to $120/yr Uber One membership' },
+            { name: 'Equinox Credit', amount: 300, cadence: 'annual', merchants: ['equinox'], offerNote: 'Up to $300/yr Equinox club or digital membership' }
+          ]
+        },
+        {
+          id: 'amex-gold', name: 'Amex Gold', issuer: 'American Express', annualFee: 325, rewardName: 'Amex MR pts', cpp: 2.0,
+          detectRe: /(?:amex|american express).*gold|gold card/i,
+          multipliers: ['4x Dining Worldwide', '4x U.S. Supermarkets', '3x Flights', '2x Amex Travel', '1x Other'],
+          benefits: [
+            { name: 'Uber Cash', amount: 10, cadence: 'monthly', merchants: ['uber'], offerNote: '$10/mo Uber Cash for rides or Uber Eats' },
+            { name: 'Dining Credit', amount: 10, cadence: 'monthly', merchants: ['grubhub', 'five guys', 'goldbelly', 'cheesecake factory', 'wine.com'], offerNote: '$10/mo at Grubhub, Five Guys, Goldbelly, Cheesecake Factory, Wine.com' },
+            { name: "Dunkin' Credit", amount: 7, cadence: 'monthly', merchants: ['dunkin'], offerNote: "$7/mo at U.S. Dunkin' locations" },
+            { name: 'Resy Credit', amount: 50, cadence: 'semiannual', merchants: ['resy'], offerNote: '$50 Jan–Jun & $50 Jul–Dec at U.S. Resy restaurants' }
+          ]
+        },
+        {
+          id: 'chase-csr', name: 'Chase Sapphire Reserve', issuer: 'Chase', annualFee: 795, rewardName: 'Chase UR pts', cpp: 2.0,
+          detectRe: /sapphire\s*reserve/i,
+          multipliers: ['8x Chase Travel', '4x Flights & Hotels Direct', '3x Dining', '1x Everything Else'],
+          benefits: [
+            { name: 'Annual Travel Credit', amount: 300, cadence: 'annual', merchants: ['uber', 'lyft', 'delta', 'united', 'american air', 'marriott', 'hilton', 'airbnb', 'hotel', 'airline', 'parking', 'toll', 'transit'], offerNote: '$300/yr automatically applied to travel purchases' },
+            { name: 'The Edit Hotel Credit', amount: 250, cadence: 'semiannual', merchants: ['the edit', 'chase travel'], offerNote: '$250 every 6 months on The Edit hotel stays' },
+            { name: 'Exclusive Tables Dining', amount: 150, cadence: 'semiannual', merchants: ['opentable', 'exclusive tables'], offerNote: '$150 every 6 months via Sapphire Reserve Exclusive Tables' },
+            { name: 'StubHub / viagogo Credit', amount: 150, cadence: 'semiannual', merchants: ['stubhub', 'viagogo'], offerNote: '$150 every 6 months on StubHub or viagogo tickets' },
+            { name: 'DoorDash Credits', amount: 25, cadence: 'monthly', merchants: ['doordash'], offerNote: '$25/mo in DoorDash restaurant & non-restaurant promos' },
+            { name: 'Lyft In-App Credit', amount: 10, cadence: 'monthly', merchants: ['lyft'], offerNote: '$10/mo in-app Lyft ride credit' },
+            { name: 'Apple TV+ & Apple Music', amount: 250, cadence: 'annual', merchants: ['apple.com/bill', 'apple tv', 'apple music'], offerNote: 'Complimentary Apple TV+ & Apple Music subscriptions' }
+          ]
+        },
+        {
+          id: 'chase-csp', name: 'Chase Sapphire Preferred', issuer: 'Chase', annualFee: 95, rewardName: 'Chase UR pts', cpp: 1.75,
+          detectRe: /sapphire\s*preferred/i,
+          multipliers: ['5x Chase Travel', '3x Dining, Online Grocery & Streaming', '2x Travel', '1x Other'],
+          benefits: [
+            { name: 'Chase Travel Hotel Credit', amount: 50, cadence: 'annual', merchants: ['chase travel'], offerNote: '$50/yr hotel stay booked via Chase Travel' },
+            { name: 'DoorDash Non-Restaurant Credit', amount: 10, cadence: 'monthly', merchants: ['doordash'], offerNote: '$10/mo non-restaurant DoorDash promo' }
+          ]
+        },
+        {
+          id: 'cap1-vx', name: 'Capital One Venture X', issuer: 'Capital One', annualFee: 395, rewardName: 'CapOne Miles', cpp: 1.7,
+          detectRe: /venture\s*x/i,
+          multipliers: ['10x Hotels & Rental Cars (Portal)', '5x Flights (Portal)', '2x Everything Else'],
+          benefits: [
+            { name: 'Capital One Travel Credit', amount: 300, cadence: 'annual', merchants: ['capital one travel'], offerNote: '$300/yr bookings via Capital One Travel' },
+            { name: '10,000 Anniversary Miles', amount: 100, cadence: 'annual', merchants: ['capital one'], offerNote: '10,000 bonus miles (~$100+) each card anniversary' }
+          ]
+        },
+        {
+          id: 'amex-bcp', name: 'Amex Blue Cash Preferred', issuer: 'American Express', annualFee: 95, rewardName: 'Reward Dollars', cpp: 1.0,
+          detectRe: /blue\s*cash\s*preferred/i,
+          multipliers: ['6% U.S. Supermarkets & Streaming', '3% Transit & U.S. Gas', '1% Other'],
+          benefits: [
+            { name: 'Disney Bundle Credit', amount: 7, cadence: 'monthly', merchants: ['disney', 'hulu', 'espn'], offerNote: '$7/mo credit on Disney Bundle ($9.99+/mo)' }
+          ]
+        },
+        {
+          id: 'amex-aspire', name: 'Hilton Honors Aspire', issuer: 'American Express', annualFee: 550, rewardName: 'Hilton Pts', cpp: 0.6,
+          detectRe: /hilton.*aspire/i,
+          multipliers: ['14x Hilton Resorts & Hotels', '7x Flights, Car Rentals & U.S. Dining', '3x Other'],
+          benefits: [
+            { name: 'Flight Credit', amount: 50, cadence: 'quarterly', merchants: ['delta', 'united', 'american air', 'southwest', 'jetblue', 'alaska air', 'airline'], offerNote: '$50/quarter on flights booked direct or Amex Travel' },
+            { name: 'Hilton Resort Credit', amount: 200, cadence: 'semiannual', merchants: ['hilton', 'waldorf', 'conrad', 'curio'], offerNote: '$200 every 6 months at participating Hilton Resorts' },
+            { name: 'CLEAR+ Credit', amount: 209, cadence: 'annual', merchants: ['clearme', 'clear plus'], offerNote: 'Up to $209/yr CLEAR+ membership' }
+          ]
+        },
+        {
+          id: 'amex-brilliant', name: 'Marriott Bonvoy Brilliant', issuer: 'American Express', annualFee: 650, rewardName: 'Marriott Pts', cpp: 0.8,
+          detectRe: /bonvoy\s*brilliant/i,
+          multipliers: ['6x Marriott Bonvoy', '3x Worldwide Dining & Direct Flights', '2x Other'],
+          benefits: [
+            { name: 'Dining Credit', amount: 25, cadence: 'monthly', merchants: ['restaurant', 'chipotle', 'starbucks', 'doordash', 'uber eats', 'sushi', 'pizza', 'cafe', 'dining'], offerNote: '$25/mo worldwide restaurant statement credit' }
+          ]
+        },
+        {
+          id: 'bilt', name: 'Bilt Mastercard', issuer: 'Bilt', annualFee: 0, rewardName: 'Bilt Pts', cpp: 2.0,
+          detectRe: /\bbilt\b/i,
+          multipliers: ['1x Rent (Zero Fee)', '3x Dining', '2x Travel', '2x Rent Day (1st of Month)'],
+          benefits: [
+            { name: 'Rent Day 2x Bonus Reminder', amount: 20, cadence: 'monthly', merchants: ['bilt'], offerNote: 'Double points on the 1st of each month (make 5+ tx/mo)' }
+          ]
+        }
       ];
 
       const getCurrentMonthKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -529,6 +630,7 @@
           transactions: [],
           budgets: { 'Housing': 0, 'Food & Dining': 0, 'Utilities & Bills': 0, 'Transportation': 0, 'Health & Wellness': 0, 'Shopping': 0, 'Entertainment': 0, 'Subscriptions': 0 },
           recurring: [],
+          cards: [],
           goals: [],
           debts: [],
           assets: [],
@@ -546,7 +648,9 @@
       let showServerConfig = false;
       let state = currentUser ? loadState() : createEmptyState();
       let activeTab = 'home';
-      let subTabs = { pay: 'bonuses', spending: 'subs', plan: 'goals', wealth: 'stocks' };
+      let subTabs = { pay: 'bonuses', spending: 'subs', cards: 'benefits', plan: 'goals', wealth: 'stocks' };
+      let cardFilterId = 'all';
+      let benefitStatusFilter = 'action';
       let txSearch = '';
       let stockBrokerFilter = 'All';
       let affordPrice = 200;
@@ -925,8 +1029,9 @@
                 state.onboardingComplete = keepOnb;
                 backendInfo.linkedPlaidCount = (backendInfo.linkedPlaidCount || 0) + 1;
                 detectSubscriptionsFromTransactions(state.transactions);
+                const newCards = autoDetectCardsFromData();
                 saveState();
-                showToast(`Connected ${instName} via Plaid (${exData.syncedAccounts || 0} accounts)`);
+                showToast(`Connected ${instName} via Plaid (${exData.syncedAccounts || 0} accounts${newCards ? `, +${newCards} card coupon book` : ''})`);
                 if (onDone) onDone();
                 else render();
               } else {
@@ -976,6 +1081,7 @@
             state = hydrateRealState(d.state);
             state.onboardingComplete = keepOnb;
             detectSubscriptionsFromTransactions(state.transactions);
+            autoDetectCardsFromData();
             saveState();
             showToast(`Synced ${d.syncedAccounts || 0} accounts & ${d.syncedTransactions || 0} transactions`);
             if (onDone) onDone();
@@ -986,6 +1092,286 @@
         } catch {
           showToast('Sync request failed');
         }
+      }
+
+      // ============================================================
+      // CREDIT CARD REWARDS, COUPON BOOK & OFFER EXTRACTION ENGINE
+      // ============================================================
+
+      function createCardFromTemplate(tpl) {
+        return {
+          id: uid('card'),
+          templateId: tpl.id,
+          name: tpl.name,
+          issuer: tpl.issuer,
+          annualFee: tpl.annualFee,
+          rewardName: tpl.rewardName || 'Points',
+          pointsBalance: 0,
+          cpp: tpl.cpp || 1.0,
+          multipliers: [...(tpl.multipliers || [])],
+          benefits: (tpl.benefits || []).map((b) => ({
+            id: uid('ben'),
+            name: b.name,
+            amount: Number(b.amount) || 0,
+            cadence: b.cadence || 'monthly',
+            merchants: [...(b.merchants || [])],
+            expiresOn: '',
+            offerNote: b.offerNote || '',
+            manualUsed: {}
+          }))
+        };
+      }
+
+      function autoDetectCardsFromData() {
+        if (!Array.isArray(state.cards)) state.cards = [];
+        const haystacks = [
+          ...(state.debts || []).map((d) => d.name || ''),
+          ...(state.connections || []).flatMap((c) => [c.institution || '', ...(c.accounts || [])]),
+          ...(state.assets || []).map((a) => a.name || '')
+        ].filter(Boolean);
+        let added = 0;
+        for (const tpl of CARD_TEMPLATES) {
+          if (state.cards.some((c) => c.templateId === tpl.id || c.name.toLowerCase() === tpl.name.toLowerCase())) continue;
+          if (haystacks.some((h) => tpl.detectRe.test(h))) {
+            state.cards.push(createCardFromTemplate(tpl));
+            added++;
+          }
+        }
+        return added;
+      }
+
+      function getBenefitWindow(cadence, expiresOn = '') {
+        const now = new Date();
+        const y = now.getFullYear(), m = now.getMonth(); // 0-indexed month
+        const pad = (n) => String(n).padStart(2, '0');
+        const iso = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+        const fmtShort = (dt) => dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const todayNoon = new Date(y, m, now.getDate(), 12, 0, 0);
+
+        if (cadence === 'once') {
+          const endDt = expiresOn ? new Date(`${expiresOn}T12:00:00`) : new Date(y, m + 1, 0, 12, 0, 0);
+          const daysLeft = Math.round((endDt - todayNoon) / 86400000);
+          return {
+            periodKey: 'once',
+            periodLabel: 'Offer',
+            startDate: dateOffset(-365),
+            endDate: expiresOn || iso(endDt),
+            resetLabel: expiresOn ? `Expires ${fmtShort(endDt)}` : 'No expiry set',
+            daysLeft,
+            periodsPerYear: 1,
+            expired: daysLeft < 0
+          };
+        }
+        if (cadence === 'monthly') {
+          const start = new Date(y, m, 1, 12, 0, 0);
+          const end = new Date(y, m + 1, 0, 12, 0, 0);
+          const reset = new Date(y, m + 1, 1, 12, 0, 0);
+          return {
+            periodKey: `${y}-${pad(m + 1)}`,
+            periodLabel: start.toLocaleDateString(undefined, { month: 'short' }),
+            startDate: iso(start),
+            endDate: iso(end),
+            resetLabel: `Resets ${fmtShort(reset)}`,
+            daysLeft: Math.max(0, Math.round((end - todayNoon) / 86400000)),
+            periodsPerYear: 12,
+            expired: false
+          };
+        }
+        if (cadence === 'quarterly') {
+          const q = Math.floor(m / 3); // 0..3
+          const start = new Date(y, q * 3, 1, 12, 0, 0);
+          const end = new Date(y, (q + 1) * 3, 0, 12, 0, 0);
+          const reset = new Date(y, (q + 1) * 3, 1, 12, 0, 0);
+          return {
+            periodKey: `${y}-Q${q + 1}`,
+            periodLabel: `Q${q + 1}`,
+            startDate: iso(start),
+            endDate: iso(end),
+            resetLabel: `Resets ${fmtShort(reset)}`,
+            daysLeft: Math.max(0, Math.round((end - todayNoon) / 86400000)),
+            periodsPerYear: 4,
+            expired: false
+          };
+        }
+        if (cadence === 'semiannual') {
+          const h = m < 6 ? 0 : 1;
+          const start = new Date(y, h * 6, 1, 12, 0, 0);
+          const end = new Date(y, (h + 1) * 6, 0, 12, 0, 0);
+          const reset = new Date(y, (h + 1) * 6, 1, 12, 0, 0);
+          return {
+            periodKey: `${y}-H${h + 1}`,
+            periodLabel: h === 0 ? 'Jan–Jun' : 'Jul–Dec',
+            startDate: iso(start),
+            endDate: iso(end),
+            resetLabel: `Resets ${fmtShort(reset)}`,
+            daysLeft: Math.max(0, Math.round((end - todayNoon) / 86400000)),
+            periodsPerYear: 2,
+            expired: false
+          };
+        }
+        // annual
+        const start = new Date(y, 0, 1, 12, 0, 0);
+        const end = new Date(y, 11, 31, 12, 0, 0);
+        const reset = new Date(y + 1, 0, 1, 12, 0, 0);
+        return {
+          periodKey: `${y}`,
+          periodLabel: `${y}`,
+          startDate: iso(start),
+          endDate: iso(end),
+          resetLabel: `Resets ${fmtShort(reset)}`,
+          daysLeft: Math.max(0, Math.round((end - todayNoon) / 86400000)),
+          periodsPerYear: 1,
+          expired: false
+        };
+      }
+
+      function evaluateBenefit(card, ben) {
+        const win = getBenefitWindow(ben.cadence || 'monthly', ben.expiresOn || '');
+        const maxAmt = Math.max(0, Number(ben.amount) || 0);
+        const kws = (ben.merchants || []).map((k) => String(k).toLowerCase().trim()).filter(Boolean);
+        const matchedTxs = kws.length ? (state.transactions || []).filter((t) => {
+          if (!t.date || t.date < win.startDate || t.date > win.endDate) return false;
+          const title = String(t.title || '').toLowerCase();
+          return kws.some((k) => title.includes(k));
+        }) : [];
+        const autoUsed = Math.min(maxAmt, matchedTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0));
+        const hasManual = ben.manualUsed && Object.prototype.hasOwnProperty.call(ben.manualUsed, win.periodKey);
+        const manualVal = hasManual ? Math.max(0, Number(ben.manualUsed[win.periodKey]) || 0) : 0;
+        const used = Math.min(maxAmt, hasManual ? Math.max(manualVal, autoUsed) : autoUsed);
+        const remaining = Math.max(0, maxAmt - used);
+        const pct = maxAmt > 0 ? Math.min(100, (used / maxAmt) * 100) : 0;
+        const done = remaining <= 0.01;
+        const urgentDays = ben.cadence === 'monthly' ? 10 : 35;
+        const expiringSoon = !done && !win.expired && win.daysLeft <= urgentDays;
+        return { card, ben, win, maxAmt, autoUsed, used, remaining, pct, done, expiringSoon, matchedTxs };
+      }
+
+      function computeCardsOverview() {
+        const cards = state.cards || [];
+        const allItems = [];
+        let totalRemaining = 0, totalClaimedYtd = 0, totalFees = 0, totalPoints = 0, totalPointsValue = 0;
+
+        cards.forEach((c) => {
+          totalFees += Number(c.annualFee) || 0;
+          const pts = Number(c.pointsBalance) || 0;
+          totalPoints += pts;
+          totalPointsValue += (pts * (Number(c.cpp) || 1.0)) / 100;
+          (c.benefits || []).forEach((b) => {
+            const ev = evaluateBenefit(c, b);
+            allItems.push(ev);
+            if (!ev.win.expired) totalRemaining += ev.remaining;
+            // YTD claimed: sum all manual entries for current year + current period autoUsed
+            const yrPrefix = String(new Date().getFullYear());
+            const ytdManual = Object.entries(b.manualUsed || {}).reduce((acc, [k, v]) => (k.startsWith(yrPrefix) || k === 'once') ? acc + (Number(v) || 0) : acc, 0);
+            totalClaimedYtd += Math.max(ytdManual, ev.used);
+          });
+        });
+
+        const expiringSoon = allItems
+          .filter((x) => x.expiringSoon)
+          .sort((a, b) => a.win.daysLeft - b.win.daysLeft || b.remaining - a.remaining);
+
+        return { cards, allItems, expiringSoon, totalRemaining, totalClaimedYtd, totalFees, netFeeValue: totalClaimedYtd - totalFees, totalPoints, totalPointsValue };
+      }
+
+      // Extract imported Amex Offers / Chase Offers / Card Benefits from pasted text, CSV, or JSON
+      function parseCardOffersText(rawText) {
+        const text = String(rawText || '').trim();
+        if (!text) return [];
+        const extracted = [];
+
+        // 1. JSON array format
+        if (text.startsWith('[') || text.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(text);
+            const arr = Array.isArray(parsed) ? parsed : (parsed.offers || parsed.benefits || [parsed]);
+            arr.forEach((o) => {
+              const name = String(o.name || o.merchant || o.title || '').trim();
+              const amount = Math.abs(parseFloat(o.amount || o.value || o.credit || 0)) || 0;
+              if (name && amount > 0) {
+                extracted.push({
+                  id: uid('ben'),
+                  name,
+                  amount,
+                  cadence: ['monthly', 'quarterly', 'semiannual', 'annual', 'once'].includes(o.cadence) ? o.cadence : 'once',
+                  merchants: Array.isArray(o.merchants) ? o.merchants : [name.split(' ')[0].toLowerCase()],
+                  expiresOn: o.expiresOn || o.expires || '',
+                  offerNote: String(o.offerNote || o.note || o.description || '').trim(),
+                  manualUsed: {}
+                });
+              }
+            });
+            if (extracted.length) return extracted;
+          } catch {}
+        }
+
+        // 2. CSV format (Merchant/Offer, Amount, Cadence/Expires, Note)
+        const csvRows = parseCSVRows(text);
+        const hdrIdx = csvRows.findIndex((r) => r.some((c) => /merchant|offer|benefit|name/i.test(c)) && r.some((c) => /amount|value|credit|back/i.test(c)));
+        if (hdrIdx >= 0) {
+          const hdr = csvRows[hdrIdx].map((h) => h.toLowerCase());
+          const iN = hdr.findIndex((h) => /merchant|offer|benefit|name/.test(h));
+          const iA = hdr.findIndex((h) => /amount|value|credit|back/.test(h));
+          const iC = hdr.findIndex((h) => /cadence|freq|reset|period/.test(h));
+          const iE = hdr.findIndex((h) => /expir|end|valid|date/.test(h));
+          const iD = hdr.findIndex((h) => /note|desc|detail|terms/.test(h));
+          for (let i = hdrIdx + 1; i < csvRows.length; i++) {
+            const r = csvRows[i];
+            const name = (r[iN] || '').trim();
+            const amt = Math.abs(parseFloat(String(r[iA] || '').replace(/[^0-9.-]/g, ''))) || 0;
+            if (!name || !amt) continue;
+            const rawCad = (iC >= 0 ? r[iC] : '').toLowerCase();
+            const cadence = /quarter/i.test(rawCad) ? 'quarterly' : /month/i.test(rawCad) ? 'monthly' : /semi|half|6\s*mo/i.test(rawCad) ? 'semiannual' : /year|annual/i.test(rawCad) ? 'annual' : 'once';
+            const expRaw = iE >= 0 ? r[iE] : '';
+            const expiresOn = expRaw ? normalizeDateStr(expRaw) : '';
+            extracted.push({
+              id: uid('ben'),
+              name,
+              amount: amt,
+              cadence,
+              merchants: [name.toLowerCase().replace(/\s+credit|\s+offer/gi, '').trim()],
+              expiresOn,
+              offerNote: iD >= 0 ? (r[iD] || '').trim() : '',
+              manualUsed: {}
+            });
+          }
+          if (extracted.length) return extracted;
+        }
+
+        // 3. Free-text / copy-pasted Amex Offers, Chase Offers, Capital One Offers
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        for (const line of lines) {
+          const amtMatch = line.match(/(?:get|earn|save|up to)\s*\$\s*([\d,]+(?:\.\d{1,2})?)/i)
+            || line.match(/\$\s*([\d,]+(?:\.\d{1,2})?)\s*(?:back|credit|off|statement|cash)/i)
+            || line.match(/\$\s*([\d,]+(?:\.\d{1,2})?)/);
+          if (!amtMatch) continue;
+          const amt = parseFloat(amtMatch[1].replace(/,/g, '')) || 0;
+          if (amt <= 0) continue;
+
+          const expMatch = line.match(/(?:exp(?:ires?)?|valid\s*(?:thru|through|until)|ends?)\s*:?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i);
+          const expiresOn = expMatch ? normalizeDateStr(expMatch[1]) : '';
+          const cadence = /quarter|q[1-4]|every\s*3\s*mo/i.test(line) ? 'quarterly'
+            : /month|\/mo\b/i.test(line) ? 'monthly'
+            : /semi-?annual|every\s*6\s*mo|half/i.test(line) ? 'semiannual'
+            : /annual|\/yr\b|per\s*year/i.test(line) ? 'annual' : 'once';
+
+          // Extract clean merchant/benefit title from start of line before dash/colon/dollar/spend
+          const rawTitle = line.split(/\s*[-–—|:]\s*|\bspend\b|\bget\b|\bearn\b|\bup to\b|\$\d/i)[0].trim();
+          const name = rawTitle.length >= 2 ? rawTitle.slice(0, 44) : `Card Offer ($${amt})`;
+          const kw = name.toLowerCase().replace(/\b(credit|offer|cash|back|membership|promo)\b/gi, '').trim();
+
+          extracted.push({
+            id: uid('ben'),
+            name,
+            amount: amt,
+            cadence,
+            merchants: kw ? [kw] : [],
+            expiresOn,
+            offerNote: line.slice(0, 120),
+            manualUsed: {}
+          });
+        }
+        return extracted;
       }
 
       // Utilities
@@ -1360,6 +1746,15 @@
                       <div class="text-sm font-bold num">-${fmtMoney(nextBill.amount, 2)}</div>
                     </div>
                   ` : ''}
+                  ${computeCardsOverview().expiringSoon.slice(0, 2).map((item) => `
+                    <div class="list-row">
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold truncate">${esc(item.card.name)} · ${esc(item.ben.name)}</div>
+                        <div class="text-xs font-medium" style="color: var(--warn);">${item.win.resetLabel} (${item.win.daysLeft === 0 ? 'today!' : `${item.win.daysLeft}d left`})</div>
+                      </div>
+                      <button type="button" data-jump="cards" class="text-sm font-bold num shrink-0 cursor-pointer" style="color: var(--accent);">${fmtMoney(item.remaining)} left</button>
+                    </div>
+                  `).join('')}
                 </div>
 
                 <!-- Minimalist Affordability Check -->
@@ -1737,6 +2132,215 @@
         `;
       }
 
+      function renderCards() {
+        const ov = computeCardsOverview();
+        const sub = subTabs.cards || 'benefits';
+        const cards = ov.cards;
+        const activeCards = cardFilterId === 'all' ? cards : cards.filter((c) => c.id === cardFilterId);
+        const scopedItems = ov.allItems.filter((x) => cardFilterId === 'all' || x.card.id === cardFilterId);
+        const recurringBenefits = scopedItems.filter((x) => x.ben.cadence !== 'once');
+        const oneTimeOffers = scopedItems.filter((x) => x.ben.cadence === 'once');
+        const expiringScoped = scopedItems.filter((x) => x.expiringSoon);
+
+        const filteredBenefits = recurringBenefits
+          .filter((x) => benefitStatusFilter === 'all' ? true : benefitStatusFilter === 'done' ? x.done : !x.done)
+          .sort((a, b) => Number(a.done) - Number(b.done) || a.win.daysLeft - b.win.daysLeft || b.remaining - a.remaining);
+
+        const renderBenefitRow = (it) => {
+          const urgent = it.expiringSoon;
+          const cadLbl = { monthly: 'Monthly', quarterly: 'Quarterly', semiannual: 'Semi-Annual', annual: 'Annual', once: 'Offer' }[it.ben.cadence] || 'Credit';
+          return `
+            <div class="py-3.5 border-b last:border-b-0 space-y-2" style="border-color: var(--line);">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-semibold">${esc(it.ben.name)}</span>
+                    <span class="text-xs muted">${esc(it.card.name)} · ${cadLbl} (${it.win.periodLabel})</span>
+                  </div>
+                  <div class="text-xs mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span style="color: ${it.done ? 'var(--pos)' : it.win.expired ? 'var(--neg)' : urgent ? 'var(--warn)' : 'var(--muted)'}; font-weight: ${urgent || it.done ? '600' : '400'};">
+                      ${it.done ? 'Claimed this period' : it.win.expired ? 'Expired' : `${it.win.resetLabel} · ${it.win.daysLeft === 0 ? 'Ends today!' : `${it.win.daysLeft}d left`}`}
+                    </span>
+                    ${it.matchedTxs.length ? `<span class="muted">· Auto-matched: ${esc(it.matchedTxs[0].title)} (${fmtMoney(it.autoUsed, 2)})</span>` : it.ben.offerNote ? `<span class="muted">· ${esc(it.ben.offerNote)}</span>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                  <div class="text-right num mr-1">
+                    <div class="text-sm font-bold" style="color: ${it.done ? 'var(--pos)' : 'var(--ink)'};">${fmtMoney(it.used, it.maxAmt % 1 ? 2 : 0)} <span class="text-xs font-normal muted">/ ${fmtMoney(it.maxAmt, it.maxAmt % 1 ? 2 : 0)}</span></div>
+                    ${!it.done ? `<div class="text-xs muted">${fmtMoney(it.remaining, it.remaining % 1 ? 2 : 0)} left</div>` : ''}
+                  </div>
+                  ${!it.done ? `<button type="button" data-mark-ben="${it.card.id}:${it.ben.id}" class="btn-primary py-1 px-2.5 text-xs">Mark Used</button>` : `<button type="button" data-unmark-ben="${it.card.id}:${it.ben.id}" class="btn-ghost py-1 px-2.5 text-xs">Undo</button>`}
+                  <button type="button" data-log-ben="${it.card.id}:${it.ben.id}" class="btn-ghost py-1 px-2 text-xs">Edit</button>
+                  <button type="button" data-del-ben="${it.card.id}:${it.ben.id}" class="muted cursor-pointer px-1">×</button>
+                </div>
+              </div>
+              <div class="h-1.5 rounded-full overflow-hidden" style="background: var(--hover);">
+                <div class="h-full rounded-full" style="width:${it.pct.toFixed(1)}%; background:${it.done ? 'var(--pos)' : urgent ? 'var(--warn)' : 'var(--accent)'};"></div>
+              </div>
+            </div>
+          `;
+        };
+
+        return `
+          <div class="view-fade space-y-6">
+            <!-- Top Clean 3-Metric Strip -->
+            <div class="grid grid-cols-3 gap-4 pb-5 border-b" style="border-color: var(--line);">
+              <div>
+                <div class="text-xs muted">Unused Credits Left</div>
+                <div class="display-font text-2xl font-bold num mt-0.5" style="color: ${ov.totalRemaining > 0 ? 'var(--accent)' : 'var(--ink)'};">${fmtMoney(ov.totalRemaining)}</div>
+                <div class="text-xs muted mt-0.5">${ov.expiringSoon.length ? `${ov.expiringSoon.length} resetting soon` : 'Current periods'}</div>
+              </div>
+              <div>
+                <div class="text-xs muted">Claimed vs. Fees</div>
+                <div class="display-font text-2xl font-bold num mt-0.5" style="color: ${ov.netFeeValue >= 0 && ov.totalFees > 0 ? 'var(--pos)' : 'var(--ink)'};">${fmtMoney(ov.totalClaimedYtd)}</div>
+                <div class="text-xs muted num mt-0.5">${ov.totalFees > 0 ? `${fmtMoney(ov.totalFees)}/yr fees (${ov.netFeeValue >= 0 ? `+${fmtMoney(ov.netFeeValue)} net` : `${fmtMoney(Math.abs(ov.netFeeValue))} to break even`})` : 'No annual fees'}</div>
+              </div>
+              <div>
+                <div class="text-xs muted">Points &amp; Rewards</div>
+                <div class="display-font text-2xl font-bold num mt-0.5">${ov.totalPoints.toLocaleString()}</div>
+                <div class="text-xs muted num mt-0.5">Est. ${fmtMoney(ov.totalPointsValue)} value</div>
+              </div>
+            </div>
+
+            ${!cards.length ? `
+              <section class="sheet p-6 space-y-4">
+                <div>
+                  <h2 class="display-font text-lg font-bold">Track your credit card coupon books &amp; offers</h2>
+                  <p class="text-xs muted mt-1">Add your cards (like Amex Platinum, Amex Gold, Chase Sapphire Reserve, or Venture X) — Luma automatically tracks used vs. remaining credits from your imported transactions and reminds you before quarterly &amp; monthly benefits reset.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  ${CARD_TEMPLATES.slice(0, 5).map((t) => `<button type="button" data-quick-card="${t.id}" class="btn-ghost py-2 px-3 text-xs">+ ${esc(t.name)}</button>`).join('')}
+                  <button type="button" data-open-modal="addCard" class="btn-primary py-2 px-3.5 text-xs">Browse All Cards / Custom</button>
+                </div>
+              </section>
+            ` : `
+              <!-- Card Filter Pills + Actions -->
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <button type="button" data-card-filter="all" class="btn-ghost py-1.5 px-3 text-xs shrink-0" style="${cardFilterId === 'all' ? 'border-color: var(--accent); color: var(--accent);' : ''}">All Cards (${cards.length})</button>
+                  ${cards.map((c) => `
+                    <button type="button" data-card-filter="${c.id}" class="btn-ghost py-1.5 px-3 text-xs shrink-0" style="${cardFilterId === c.id ? 'border-color: var(--accent); color: var(--accent);' : ''}">${esc(c.name)}</button>
+                  `).join('')}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-open-modal="importOffers" class="btn-ghost py-1.5 px-3 text-xs">Import Offers</button>
+                  <button type="button" data-open-modal="addCard" class="btn-primary py-1.5 px-3 text-xs">+ Card</button>
+                </div>
+              </div>
+
+              <!-- Expiring-Soon Reminder Banner -->
+              ${expiringScoped.length ? `
+                <div class="sheet p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2" style="border-color: color-mix(in srgb, var(--warn) 45%, var(--line));">
+                  <div>
+                    <div class="text-xs font-bold" style="color: var(--warn);">Use Before Reset — ${expiringScoped.length} benefit${expiringScoped.length === 1 ? '' : 's'} worth ${fmtMoney(expiringScoped.reduce((a, x) => a + x.remaining, 0))} expiring soon</div>
+                    <div class="text-xs muted mt-0.5">Next up: ${expiringScoped.slice(0, 3).map((x) => `${esc(x.ben.name)} (${fmtMoney(x.remaining)} left, ${x.win.daysLeft}d)`).join(' · ')}</div>
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Underline Sub-Tabs -->
+              <div class="flex items-center justify-between border-b gap-2" style="border-color: var(--line);">
+                <div class="flex overflow-x-auto no-scrollbar">
+                  <button type="button" data-sub="cards:benefits" class="tab-underline ${sub === 'benefits' ? 'active' : ''}">Coupon Book (${recurringBenefits.filter((x) => !x.done).length} left)</button>
+                  <button type="button" data-sub="cards:offers" class="tab-underline ${sub === 'offers' ? 'active' : ''}">Offers &amp; Coupons (${oneTimeOffers.length})</button>
+                  <button type="button" data-sub="cards:rewards" class="tab-underline ${sub === 'rewards' ? 'active' : ''}">Rewards &amp; Multipliers</button>
+                </div>
+                <button type="button" data-open-modal="${sub === 'offers' ? 'importOffers' : 'addBenefit'}" class="btn-ghost py-1 text-xs mb-1 shrink-0">${sub === 'offers' ? '+ Import Offers' : '+ Benefit'}</button>
+              </div>
+
+              ${sub === 'benefits' ? `
+                <section class="sheet p-5 space-y-4">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-1.5">
+                      ${[['action', `To Use (${recurringBenefits.filter((x) => !x.done).length})`], ['all', `All (${recurringBenefits.length})`], ['done', `Claimed (${recurringBenefits.filter((x) => x.done).length})`]].map(([k, lbl]) => `
+                        <button type="button" data-ben-filter="${k}" class="btn-ghost py-1 px-2.5 text-xs" style="${benefitStatusFilter === k ? 'border-color: var(--accent); color: var(--accent);' : ''}">${lbl}</button>
+                      `).join('')}
+                    </div>
+                    <span class="text-xs muted">Auto-tracks from imported Plaid / CSV transactions</span>
+                  </div>
+                  <div>
+                    ${filteredBenefits.length ? filteredBenefits.map(renderBenefitRow).join('') : `<p class="text-xs muted py-6 text-center">${benefitStatusFilter === 'action' ? 'All benefits claimed for the current period!' : 'No benefits in this filter yet.'}</p>`}
+                  </div>
+                </section>
+              ` : sub === 'offers' ? `
+                <section class="sheet p-5 space-y-4">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--line);">
+                    <div>
+                      <h2 class="display-font text-base font-bold">Amex Offers, Chase Offers &amp; Custom Coupons</h2>
+                      <p class="text-xs muted">Paste or upload exported merchant offers — Luma extracts amounts, expiration dates &amp; auto-matches your real transactions.</p>
+                    </div>
+                    <div class="flex gap-1.5 shrink-0">
+                      <button type="button" data-open-modal="importOffers" class="btn-primary py-1.5 px-3 text-xs">Import / Paste Offers</button>
+                      <button type="button" data-open-modal="addBenefit" class="btn-ghost py-1.5 px-3 text-xs">+ Manual</button>
+                    </div>
+                  </div>
+                  <div>
+                    ${oneTimeOffers.length ? oneTimeOffers.sort((a, b) => a.win.daysLeft - b.win.daysLeft).map(renderBenefitRow).join('') : '<p class="text-xs muted py-6 text-center">No one-time offers imported yet. Click "Import / Paste Offers" to extract your Amex / Chase / Capital One offers.</p>'}
+                  </div>
+                </section>
+              ` : `
+                <section class="space-y-4">
+                  ${activeCards.map((c) => {
+                    const cardItems = ov.allItems.filter((x) => x.card.id === c.id);
+                    const yrPrefix = String(new Date().getFullYear());
+                    const claimed = cardItems.reduce((acc, it) => {
+                      const ym = Object.entries(it.ben.manualUsed || {}).reduce((s, [k, v]) => (k.startsWith(yrPrefix) || k === 'once') ? s + (Number(v) || 0) : s, 0);
+                      return acc + Math.max(ym, it.used);
+                    }, 0);
+                    const fee = Number(c.annualFee) || 0;
+                    const roiPct = fee > 0 ? Math.min(100, (claimed / fee) * 100) : 100;
+                    const ptsVal = ((Number(c.pointsBalance) || 0) * (Number(c.cpp) || 1.0)) / 100;
+                    return `
+                      <div class="sheet p-5 space-y-4">
+                        <div class="flex items-start justify-between gap-3">
+                          <div>
+                            <div class="text-base font-bold">${esc(c.name)}</div>
+                            <div class="text-xs muted">${esc(c.issuer || 'Credit Card')} · ${fee > 0 ? `${fmtMoney(fee)}/yr annual fee` : 'No annual fee'}</div>
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" data-edit-card="${c.id}" class="btn-ghost py-1 px-2.5 text-xs">Edit Points &amp; Fee</button>
+                            <button type="button" data-del-card="${c.id}" class="muted cursor-pointer px-1">×</button>
+                          </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 py-3 border-y text-xs" style="border-color: var(--line);">
+                          <div>
+                            <span class="muted block">Rewards Balance</span>
+                            <strong class="text-base num">${(Number(c.pointsBalance) || 0).toLocaleString()}</strong>
+                            <span class="muted block">${esc(c.rewardName || 'Points')} (~${fmtMoney(ptsVal)})</span>
+                          </div>
+                          <div>
+                            <span class="muted block">Benefits Claimed</span>
+                            <strong class="text-base num" style="color: var(--pos);">${fmtMoney(claimed)}</strong>
+                            <span class="muted block">${cardItems.filter((x) => !x.done).length} active credits left</span>
+                          </div>
+                          <div>
+                            <span class="muted block">Annual Fee ROI</span>
+                            <strong class="text-base num" style="color: ${claimed >= fee ? 'var(--pos)' : 'var(--warn)'};">${fee > 0 ? (claimed >= fee ? `+${fmtMoney(claimed - fee)} net` : `${fmtMoney(fee - claimed)} left`) : 'Free Card'}</strong>
+                            <div class="h-1.5 rounded-full overflow-hidden mt-1.5" style="background: var(--hover);">
+                              <div class="h-full rounded-full" style="width:${roiPct.toFixed(1)}%; background:${claimed >= fee ? 'var(--pos)' : 'var(--accent)'};"></div>
+                            </div>
+                          </div>
+                        </div>
+
+                        ${(c.multipliers || []).length ? `
+                          <div class="space-y-1.5">
+                            <div class="text-xs font-semibold muted">Earning Multipliers</div>
+                            <div class="flex flex-wrap gap-1.5">
+                              ${c.multipliers.map((m) => `<span class="text-xs px-2.5 py-1 rounded-full border" style="background: var(--bg); border-color: var(--line);">${esc(m)}</span>`).join('')}
+                            </div>
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </section>
+              `}
+            `}
+          </div>
+        `;
+      }
+
       function renderDebtBlock() {
         const ex = Number(state.debtExtraMonthly) || 0;
         const sMin = simDebt(state.debts, 'minimums', 0), sAval = simDebt(state.debts, 'avalanche', ex), sSnow = simDebt(state.debts, 'snowball', ex);
@@ -1971,6 +2575,8 @@
           }
         } else if (type === 'quickAdd') {
           h = `${head('Add to Luma')}<div class="divide-y" style="border-color: var(--line);">${[
+            ['addCard', 'Credit Card & Coupon Book', 'Amex Plat, Gold, Sapphire, Venture X & more'],
+            ['importOffers', 'Import Card Offers / Coupons', 'Paste or upload Amex / Chase / CapOne offers'],
             ['recurring', 'Subscription or Bill', 'Analyze need vs. cut & due day'],
             ['bonus', 'Work Bonus', 'Set exact payout day & net estimate'],
             ['customPay', 'Custom Pay Item', '401k, HSA, stipend, overtime, ESPP'],
@@ -2111,6 +2717,102 @@
           h = `${head('Add to Goal')}<form id="fGC" data-id="${extra}" class="space-y-3"><input name="amount" type="number" min="1" value="250" required class="field num"/><button type="submit" class="btn-primary w-full py-2.5">Contribute</button></form>`;
         } else if (type === 'debtPay' && extra) {
           h = `${head('Log Debt Payment')}<form id="fDP" data-id="${extra}" class="space-y-3"><input name="amount" type="number" min="1" value="200" required class="field num"/><button type="submit" class="btn-primary w-full py-2.5">Apply</button></form>`;
+        } else if (type === 'addCard') {
+          h = `${head('Add Credit Card', 'Pick a card to load its full coupon book & multipliers, or add a custom card')}<div class="space-y-4">
+            <div class="divide-y max-h-60 overflow-y-auto pr-1" style="border-color: var(--line);">
+              ${CARD_TEMPLATES.map((t) => {
+                const already = (state.cards || []).some((c) => c.templateId === t.id);
+                return `
+                  <div class="py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold truncate">${esc(t.name)}</div>
+                      <div class="text-xs muted">${esc(t.issuer)} · ${t.annualFee > 0 ? `${fmtMoney(t.annualFee)}/yr` : 'No fee'} · ${t.benefits.length} credits</div>
+                    </div>
+                    <button type="button" data-pick-tpl="${t.id}" class="${already ? 'btn-ghost' : 'btn-primary'} py-1 px-3 text-xs shrink-0">${already ? 'Added ✓' : '+ Add'}</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <form id="fCustomCard" class="pt-3 border-t space-y-2.5" style="border-color: var(--line);">
+              <div class="text-xs font-semibold">Or add any custom card</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input name="name" required placeholder="Card name (e.g. Citi Strata)" class="field py-2 text-xs"/>
+                <input name="issuer" placeholder="Issuer (e.g. Citi)" class="field py-2 text-xs"/>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <input name="annualFee" type="number" min="0" value="0" placeholder="Fee $/yr" class="field py-2 text-xs num"/>
+                <input name="rewardName" value="Points" placeholder="Points / Cash" class="field py-2 text-xs"/>
+                <input name="pointsBalance" type="number" min="0" value="0" placeholder="Points bal" class="field py-2 text-xs num"/>
+              </div>
+              <button type="submit" class="btn-ghost w-full py-2 text-xs">Add Custom Card</button>
+            </form>
+          </div>`;
+        } else if (type === 'addBenefit') {
+          const cards = state.cards || [];
+          const defCardId = cardFilterId !== 'all' ? cardFilterId : (cards[0]?.id || '');
+          h = `${head('Add Card Benefit or Offer', 'Track recurring credits or one-time coupons with reset & expiry reminders')}<form id="fBenefit" class="space-y-3">
+            ${cards.length ? `<select name="cardId" class="field">${cards.map((c) => `<option value="${c.id}" ${c.id === defCardId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '<p class="text-xs muted">Add a credit card first.</p>'}
+            <input name="name" required placeholder="e.g. Lululemon Credit, Resy, Hotel Offer" class="field"/>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Credit value $" class="field num"/>
+              <select name="cadence" class="field">
+                <option value="monthly">Monthly</option>
+                <option value="quarterly" selected>Quarterly</option>
+                <option value="semiannual">Semi-Annual (6 mo)</option>
+                <option value="annual">Annual</option>
+                <option value="once">One-Time Offer / Coupon</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input name="merchants" placeholder="Auto-match keywords (e.g. lululemon)" class="field text-xs"/>
+              <input name="expiresOn" type="date" placeholder="Expiry (for one-time)" class="field text-xs"/>
+            </div>
+            <input name="offerNote" placeholder="Short note (optional, e.g. Spend $100+, get $25 back)" class="field text-xs"/>
+            <button type="submit" class="btn-primary w-full py-2.5" ${cards.length ? '' : 'disabled'}>Save Benefit / Offer</button>
+          </form>`;
+        } else if (type === 'importOffers') {
+          const cards = state.cards || [];
+          const defCardId = cardFilterId !== 'all' ? cardFilterId : (cards[0]?.id || '');
+          h = `${head('Import Card Offers & Coupons', 'Paste copied Amex Offers / Chase Offers / CapOne Offers or upload a CSV / TXT / JSON file')}<form id="fImportOffers" class="space-y-3">
+            ${cards.length ? `<select name="cardId" class="field">${cards.map((c) => `<option value="${c.id}" ${c.id === defCardId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '<p class="text-xs muted">No card added yet — Luma will create a General Offers card automatically.</p>'}
+            <textarea name="rawText" rows="5" placeholder="Paste offers (one per line), e.g.:\nLululemon - $75 quarterly credit\nDelta Air Lines - Spend $300, get $60 back Expires 12/31/2026\nBest Buy - Get $25 back on $250+ Exp 01/15/2027" class="field text-xs"></textarea>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="muted">Or load from file (.csv, .txt, .json)</span>
+              <label class="btn-ghost py-1.5 px-3 text-xs cursor-pointer">Upload File<input id="inOfferFile" type="file" accept=".csv,.txt,.json" class="hidden"/></label>
+            </div>
+            <button type="submit" class="btn-primary w-full py-2.5">Extract &amp; Add Offers</button>
+          </form>`;
+        } else if (type === 'logBenefit' && extra) {
+          const [cid, bid] = String(extra).split(':');
+          const c = (state.cards || []).find((x) => x.id === cid);
+          const b = c?.benefits?.find((x) => x.id === bid);
+          if (c && b) {
+            const ev = evaluateBenefit(c, b);
+            h = `${head(`Update: ${esc(b.name)}`, `${esc(c.name)} · ${ev.win.periodLabel} (${ev.win.resetLabel})`)}<form id="fLogBen" data-cid="${c.id}" data-bid="${b.id}" data-pkey="${ev.win.periodKey}" class="space-y-3">
+              <div>
+                <label class="block text-xs muted mb-1">Amount used this period (out of ${fmtMoney(ev.maxAmt, ev.maxAmt % 1 ? 2 : 0)})</label>
+                <input name="used" type="number" step="0.01" min="0" max="${ev.maxAmt}" value="${ev.used}" required class="field num"/>
+              </div>
+              <div>
+                <label class="block text-xs muted mb-1">Auto-match merchant keywords (comma-separated)</label>
+                <input name="merchants" value="${esc((b.merchants || []).join(', '))}" class="field text-xs"/>
+              </div>
+              <div class="text-xs muted">Auto-detected from real transactions this period: <strong>${fmtMoney(ev.autoUsed, 2)}</strong></div>
+              <button type="submit" class="btn-primary w-full py-2.5">Save</button>
+            </form>`;
+          }
+        } else if (type === 'editCard' && extra) {
+          const c = (state.cards || []).find((x) => x.id === extra);
+          if (c) {
+            h = `${head(`Edit ${esc(c.name)}`)}<form id="fEditCard" data-cid="${c.id}" class="space-y-3">
+              <div><label class="block text-xs muted mb-1">Rewards / Points Balance</label><input name="pointsBalance" type="number" min="0" step="1" value="${Number(c.pointsBalance) || 0}" required class="field num"/></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-xs muted mb-1">Annual Fee ($)</label><input name="annualFee" type="number" min="0" step="1" value="${Number(c.annualFee) || 0}" required class="field num"/></div>
+                <div><label class="block text-xs muted mb-1">Est. Value (¢/pt)</label><input name="cpp" type="number" min="0.1" step="0.1" value="${Number(c.cpp) || 1.0}" required class="field num"/></div>
+              </div>
+              <button type="submit" class="btn-primary w-full py-2.5">Save Card</button>
+            </form>`;
+          }
         }
         dlg.innerHTML = h;
         root.classList.remove('hidden'); root.classList.add('flex');
@@ -2268,7 +2970,7 @@
         if (fg) fg.onsubmit = (e) => { e.preventDefault(); const fd = new FormData(fg); state.goals.push({ id: uid('g'), name: String(fd.get('name')).trim(), targetAmount: parseFloat(fd.get('targetAmount')) || 0, currentAmount: parseFloat(fd.get('currentAmount')) || 0, monthlyContribution: parseFloat(fd.get('monthlyContribution')) || 0, apy: parseFloat(fd.get('apy')) || 0, whatIfBoost: 0 }); saveState(); closeModal(); render(); };
 
         const fd = document.getElementById('fDebt');
-        if (fd) fd.onsubmit = (e) => { e.preventDefault(); const f = new FormData(fd); state.debts.push({ id: uid('d'), name: String(f.get('name')).trim(), balance: parseFloat(f.get('balance')) || 0, apr: parseFloat(f.get('apr')) || 0, minPayment: parseFloat(f.get('minPayment')) || 0 }); saveState(); closeModal(); render(); };
+        if (fd) fd.onsubmit = (e) => { e.preventDefault(); const f = new FormData(fd); state.debts.push({ id: uid('d'), name: String(f.get('name')).trim(), balance: parseFloat(f.get('balance')) || 0, apr: parseFloat(f.get('apr')) || 0, minPayment: parseFloat(f.get('minPayment')) || 0 }); const nc = autoDetectCardsFromData(); saveState(); closeModal(); render(); if (nc) showToast('Card coupon book auto-loaded in Cards tab!'); };
 
         const fh = document.getElementById('fHold');
         if (fh) fh.onsubmit = (e) => { e.preventDefault(); const f = new FormData(fh), ed = fh.dataset.edit; const p = { ticker: String(f.get('ticker')).trim().toUpperCase(), brokerage: f.get('brokerage'), name: String(f.get('name')).trim() || String(f.get('ticker')).toUpperCase(), shares: parseFloat(f.get('shares')) || 0, avgCost: parseFloat(f.get('avgCost')) || 0, price: parseFloat(f.get('price')) || 0 }; if (ed) { const t = state.holdings.find((x) => x.id === ed); if (t) Object.assign(t, p); } else state.holdings.push({ id: uid('h'), ...p, dayChangePct: 0, divYield: 0 }); activeTab = 'wealth'; subTabs.wealth = 'stocks'; saveState(); closeModal(); render(); };
@@ -2279,6 +2981,112 @@
         const fbud = document.getElementById('fBud'); if (fbud) fbud.onsubmit = (e) => { e.preventDefault(); state.budgets[fbud.dataset.cat] = parseFloat(new FormData(fbud).get('cap')) || 0; saveState(); closeModal(); render(); };
         const fgc = document.getElementById('fGC'); if (fgc) fgc.onsubmit = (e) => { e.preventDefault(); const g = state.goals.find((x) => x.id === fgc.dataset.id); if (g) g.currentAmount += parseFloat(new FormData(fgc).get('amount')) || 0; saveState(); closeModal(); render(); };
         const fdp = document.getElementById('fDP'); if (fdp) fdp.onsubmit = (e) => { e.preventDefault(); const d = state.debts.find((x) => x.id === fdp.dataset.id); if (d) { d.balance = Math.max(0, d.balance - (parseFloat(new FormData(fdp).get('amount')) || 0)); if (d.balance <= 0.01) state.debts = state.debts.filter((x) => x.id !== d.id); } saveState(); closeModal(); render(); };
+
+        // Credit Card, Coupon Book & Offer Import modal handlers
+        document.querySelectorAll('[data-pick-tpl]').forEach((b) => {
+          b.onclick = () => {
+            const tpl = CARD_TEMPLATES.find((t) => t.id === b.dataset.pickTpl);
+            if (!tpl) return;
+            if (!Array.isArray(state.cards)) state.cards = [];
+            if (state.cards.some((c) => c.templateId === tpl.id)) return showToast(`${tpl.name} is already added`);
+            state.cards.push(createCardFromTemplate(tpl));
+            activeTab = 'cards';
+            saveState(); closeModal(); render();
+            showToast(`Added ${tpl.name} (${tpl.benefits.length} benefits loaded)`);
+          };
+        });
+
+        const fcc = document.getElementById('fCustomCard');
+        if (fcc) fcc.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fcc);
+          if (!Array.isArray(state.cards)) state.cards = [];
+          const card = {
+            id: uid('card'), templateId: 'custom',
+            name: String(fd.get('name') || '').trim(),
+            issuer: String(fd.get('issuer') || 'Custom').trim(),
+            annualFee: Math.max(0, parseFloat(fd.get('annualFee')) || 0),
+            rewardName: String(fd.get('rewardName') || 'Points').trim(),
+            pointsBalance: Math.max(0, parseInt(fd.get('pointsBalance'), 10) || 0),
+            cpp: 1.0, multipliers: [], benefits: []
+          };
+          state.cards.push(card);
+          activeTab = 'cards'; cardFilterId = card.id;
+          saveState(); closeModal(); render(); showToast(`Added ${card.name}`);
+        };
+
+        const fben = document.getElementById('fBenefit');
+        if (fben) fben.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fben);
+          const c = (state.cards || []).find((x) => x.id === fd.get('cardId'));
+          if (!c) return;
+          const nm = String(fd.get('name') || '').trim();
+          const rawKw = String(fd.get('merchants') || '').trim();
+          const kws = rawKw ? rawKw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) : [nm.toLowerCase().replace(/\s+credit|\s+offer/gi, '').trim()].filter(Boolean);
+          const cad = String(fd.get('cadence') || 'quarterly');
+          c.benefits.push({
+            id: uid('ben'), name: nm, amount: Math.max(0, parseFloat(fd.get('amount')) || 0),
+            cadence: cad, merchants: kws, expiresOn: String(fd.get('expiresOn') || ''),
+            offerNote: String(fd.get('offerNote') || '').trim(), manualUsed: {}
+          });
+          activeTab = 'cards'; subTabs.cards = cad === 'once' ? 'offers' : 'benefits';
+          saveState(); closeModal(); render(); showToast(`Added ${nm}`);
+        };
+
+        const fio = document.getElementById('fImportOffers');
+        const iof = document.getElementById('inOfferFile');
+        if (iof && fio) iof.onchange = async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const ta = fio.querySelector('textarea[name="rawText"]');
+          if (ta) ta.value = await f.text();
+          showToast(`Loaded ${f.name} — click Extract & Add Offers`);
+        };
+        if (fio) fio.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fio);
+          const extracted = parseCardOffersText(fd.get('rawText'));
+          if (!extracted.length) return showToast('No offers with $ amounts detected — try "Merchant - $25 back Expires 12/31/2026"');
+          if (!Array.isArray(state.cards)) state.cards = [];
+          let targetCard = state.cards.find((x) => x.id === fd.get('cardId'));
+          if (!targetCard) {
+            targetCard = { id: uid('card'), templateId: 'custom', name: 'My Credit Card', issuer: 'Custom', annualFee: 0, rewardName: 'Points', pointsBalance: 0, cpp: 1.0, multipliers: [], benefits: [] };
+            state.cards.push(targetCard);
+          }
+          extracted.forEach((b) => targetCard.benefits.push(b));
+          activeTab = 'cards';
+          subTabs.cards = extracted.some((b) => b.cadence === 'once') ? 'offers' : 'benefits';
+          saveState(); closeModal(); render();
+          showToast(`Extracted ${extracted.length} offer${extracted.length === 1 ? '' : 's'} into ${targetCard.name}!`);
+        };
+
+        const flb = document.getElementById('fLogBen');
+        if (flb) flb.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(flb);
+          const c = (state.cards || []).find((x) => x.id === flb.dataset.cid);
+          const b = c?.benefits?.find((x) => x.id === flb.dataset.bid);
+          if (b) {
+            if (!b.manualUsed) b.manualUsed = {};
+            b.manualUsed[flb.dataset.pkey] = Math.max(0, parseFloat(fd.get('used')) || 0);
+            b.merchants = String(fd.get('merchants') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+          }
+          saveState(); closeModal(); render(); showToast('Benefit updated');
+        };
+
+        const fec = document.getElementById('fEditCard');
+        if (fec) fec.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fec);
+          const c = (state.cards || []).find((x) => x.id === fec.dataset.cid);
+          if (c) {
+            c.pointsBalance = Math.max(0, parseInt(fd.get('pointsBalance'), 10) || 0);
+            c.annualFee = Math.max(0, parseFloat(fd.get('annualFee')) || 0);
+            c.cpp = Math.max(0.1, parseFloat(fd.get('cpp')) || 1.0);
+          }
+          saveState(); closeModal(); render(); showToast('Card rewards updated');
+        };
 
         const bPlaidBank = document.getElementById('btnPlaidBank');
         if (bPlaidBank) bPlaidBank.onclick = () => launchPlaidLink('bank', () => { closeModal(); render(); });
@@ -2308,9 +3116,10 @@
             const res = parseAndMergeStatementText(txt, f.name);
             totalTx += res.addedTx; totalHold += res.addedHoldings; totalAcc += res.addedAccounts; totalSubs += res.addedSubs;
           }
-          if (totalTx || totalHold || totalAcc) {
+          const newCards = autoDetectCardsFromData();
+          if (totalTx || totalHold || totalAcc || newCards) {
             saveState(); closeModal(); render();
-            showToast(`Imported ${totalHold ? `${totalHold} holdings` : ''}${totalHold && totalTx ? ', ' : ''}${totalTx ? `${totalTx} transactions` : ''}${totalSubs ? ` (+${totalSubs} subscriptions detected)` : ''}${!totalHold && !totalTx && totalAcc ? `${totalAcc} account balance` : ''}`);
+            showToast(`Imported ${totalHold ? `${totalHold} holdings` : ''}${totalHold && totalTx ? ', ' : ''}${totalTx ? `${totalTx} transactions` : ''}${totalSubs ? ` (+${totalSubs} subs)` : ''}${newCards ? ` (+${newCards} card book)` : ''}${!totalHold && !totalTx && totalAcc ? `${totalAcc} account` : ''}`);
           } else {
             showToast('Could not detect transactions or holdings columns in that file');
           }
@@ -2388,6 +3197,60 @@
 
         const bHomeOnb = document.getElementById('btnHomeLaunchOnb');
         if (bHomeOnb) bHomeOnb.onclick = () => { state.onboardingComplete = false; onboardingStep = 1; saveState(); render(); };
+
+        // Cards & Coupon Book interactive controls
+        document.querySelectorAll('[data-quick-card]').forEach((b) => {
+          b.onclick = () => {
+            const tpl = CARD_TEMPLATES.find((t) => t.id === b.dataset.quickCard);
+            if (!tpl) return;
+            if (!Array.isArray(state.cards)) state.cards = [];
+            state.cards.push(createCardFromTemplate(tpl));
+            saveState(); render();
+            showToast(`Added ${tpl.name} (${tpl.benefits.length} credits loaded)`);
+          };
+        });
+        document.querySelectorAll('[data-card-filter]').forEach((b) => { b.onclick = () => { cardFilterId = b.dataset.cardFilter; render(); }; });
+        document.querySelectorAll('[data-ben-filter]').forEach((b) => { b.onclick = () => { benefitStatusFilter = b.dataset.benFilter; render(); }; });
+        document.querySelectorAll('[data-mark-ben]').forEach((b) => {
+          b.onclick = () => {
+            const [cid, bid] = b.dataset.markBen.split(':');
+            const c = (state.cards || []).find((x) => x.id === cid);
+            const ben = c?.benefits?.find((x) => x.id === bid);
+            if (!ben) return;
+            const win = getBenefitWindow(ben.cadence, ben.expiresOn);
+            if (!ben.manualUsed) ben.manualUsed = {};
+            ben.manualUsed[win.periodKey] = Number(ben.amount) || 0;
+            saveState(); render(); showToast(`Marked ${ben.name} used for ${win.periodLabel}`);
+          };
+        });
+        document.querySelectorAll('[data-unmark-ben]').forEach((b) => {
+          b.onclick = () => {
+            const [cid, bid] = b.dataset.unmarkBen.split(':');
+            const c = (state.cards || []).find((x) => x.id === cid);
+            const ben = c?.benefits?.find((x) => x.id === bid);
+            if (!ben) return;
+            const win = getBenefitWindow(ben.cadence, ben.expiresOn);
+            if (ben.manualUsed) delete ben.manualUsed[win.periodKey];
+            saveState(); render();
+          };
+        });
+        document.querySelectorAll('[data-log-ben]').forEach((b) => { b.onclick = () => openModal('logBenefit', b.dataset.logBen); });
+        document.querySelectorAll('[data-del-ben]').forEach((b) => {
+          b.onclick = () => {
+            const [cid, bid] = b.dataset.delBen.split(':');
+            const c = (state.cards || []).find((x) => x.id === cid);
+            if (c) c.benefits = (c.benefits || []).filter((x) => x.id !== bid);
+            saveState(); render();
+          };
+        });
+        document.querySelectorAll('[data-edit-card]').forEach((b) => { b.onclick = () => openModal('editCard', b.dataset.editCard); });
+        document.querySelectorAll('[data-del-card]').forEach((b) => {
+          b.onclick = () => {
+            state.cards = (state.cards || []).filter((x) => x.id !== b.dataset.delCard);
+            if (cardFilterId === b.dataset.delCard) cardFilterId = 'all';
+            saveState(); render(); showToast('Card removed');
+          };
+        });
 
         const aff = document.getElementById('affordInput');
         if (aff) aff.oninput = () => { affordPrice = parseFloat(aff.value) || 0; render(); const r = document.getElementById('affordInput'); if (r) { r.focus(); r.setSelectionRange(r.value.length, r.value.length); } };
@@ -2985,9 +3848,10 @@
             const res = parseAndMergeStatementText(txt, f.name);
             totalTx += res.addedTx; totalHold += res.addedHoldings; totalAcc += res.addedAccounts; totalSubs += res.addedSubs;
           }
-          if (totalTx || totalHold || totalAcc) {
+          const newCards = autoDetectCardsFromData();
+          if (totalTx || totalHold || totalAcc || newCards) {
             saveState(); renderOnboarding();
-            showToast(`Imported ${totalHold ? `${totalHold} holdings` : ''}${totalHold && totalTx ? ', ' : ''}${totalTx ? `${totalTx} transactions` : ''}${totalSubs ? ` (+${totalSubs} subscriptions)` : ''}${!totalHold && !totalTx && totalAcc ? `${totalAcc} account` : ''}`);
+            showToast(`Imported ${totalHold ? `${totalHold} holdings` : ''}${totalHold && totalTx ? ', ' : ''}${totalTx ? `${totalTx} transactions` : ''}${totalSubs ? ` (+${totalSubs} subs)` : ''}${newCards ? ` (+${newCards} card book)` : ''}${!totalHold && !totalTx && totalAcc ? `${totalAcc} account` : ''}`);
           } else {
             showToast('Could not detect CSV/OFX columns — try downloading your standard bank/brokerage CSV or OFX export.');
           }
@@ -3006,7 +3870,8 @@
           } else {
             state.assets.push({ id: uid('a'), name, value: balance, type: kind });
           }
-          saveState(); renderOnboarding(); showToast(`Added ${name}`);
+          const nc = autoDetectCardsFromData();
+          saveState(); renderOnboarding(); showToast(nc ? `Added ${name} + loaded coupon book!` : `Added ${name}`);
         };
 
         const bNext = document.getElementById('onbNextStep');
@@ -3094,10 +3959,10 @@
         `).join('');
 
         document.getElementById('mobileBottomNav').innerHTML = TABS.map((t) => `
-          <button type="button" data-tab="${t.id}" class="flex flex-col items-center gap-0.5 py-1 px-2 cursor-pointer"
+          <button type="button" data-tab="${t.id}" class="flex flex-col items-center gap-0.5 py-1 px-1.5 cursor-pointer"
                   style="color: ${activeTab === t.id ? 'var(--accent)' : 'var(--muted)'};">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg>
-            <span class="text-xs font-medium">${t.label}</span>
+            <span class="text-xs font-medium">${t.short || t.label}</span>
           </button>
         `).join('');
 
@@ -3106,6 +3971,7 @@
         if (activeTab === 'home') m.innerHTML = renderHome(s);
         else if (activeTab === 'pay') m.innerHTML = renderPay(s);
         else if (activeTab === 'spending') m.innerHTML = renderSpending(s);
+        else if (activeTab === 'cards') m.innerHTML = renderCards();
         else if (activeTab === 'plan') m.innerHTML = renderPlan(s);
         else if (activeTab === 'wealth') m.innerHTML = renderWealth(s);
         bindMainEvents();
