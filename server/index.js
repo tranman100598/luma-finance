@@ -326,6 +326,6 @@ if (isMain) {
   const port = Number(process.env.PORT) || 3456;
   const host = process.env.HOST || '0.0.0.0';
   createApp().listen(port, host, () => {
-    console.log(`Luma Personal Financial Advisor running on http://${host}:${port}`);
+    console.log(`Pence Personal Financial Advisor running on http://${host}:${port}`);
   });
 }

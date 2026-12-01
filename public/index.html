@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Luma — Personal Finance</title>
+  <title>Pence — Personal Finance</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -311,7 +311,7 @@
           <div class="px-2 flex items-center justify-between">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
-              <span class="display-font text-lg font-bold tracking-tight">Luma</span>
+              <span class="display-font text-lg font-bold tracking-tight">Pence</span>
             </div>
           </div>
 
@@ -354,7 +354,7 @@
                 style="background: var(--bg); border-color: var(--line);">
           <div class="flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
-            <span class="display-font text-base font-bold">Luma</span>
+            <span class="display-font text-base font-bold">Pence</span>
           </div>
           <div class="flex items-center gap-1.5">
             <button id="btnModeMobile" type="button" class="btn-ghost py-1.5 px-2.5 text-xs" title="Toggle Light / Dark">☾</button>
@@ -1003,7 +1003,7 @@
       }
 
       async function launchPlaidLink(mode = 'bank', onDone = null) {
-        if (!backendInfo.connected) return showToast('Open your Render Luma URL (or connect your backend URL) to launch Plaid.');
+        if (!backendInfo.connected) return showToast('Open your Render Pence URL (or connect your backend URL) to launch Plaid.');
         if (!backendInfo.plaidConfigured) return showToast('Add PLAID_CLIENT_ID & PLAID_SECRET in Render Environment settings first.');
         if (!window.Plaid?.create) return showToast('Plaid Link SDK still loading — try again in a second.');
         try {
@@ -1046,7 +1046,7 @@
       }
 
       async function connectSimpleFINToken(setupToken, onDone) {
-        if (!backendInfo.connected) return showToast('Connect your Luma backend server first to link SimpleFIN Bridge.');
+        if (!backendInfo.connected) return showToast('Connect your Pence backend server first to link SimpleFIN Bridge.');
         try {
           const r = await apiFetch('/api/simplefin/connect', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1072,7 +1072,7 @@
       }
 
       async function syncAllLinkedBanks(onDone) {
-        if (!backendInfo.connected) return showToast('Connect your Luma backend server to sync live institutions.');
+        if (!backendInfo.connected) return showToast('Connect your Pence backend server to sync live institutions.');
         try {
           const r = await apiFetch('/api/sync', { method: 'POST' });
           const d = await r.json();
@@ -1935,7 +1935,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 class="display-font text-base font-bold">Pay Stub Memory (${p.stInfo.name})</h2>
-                    <p class="text-xs muted">Upload .pdf, .csv, .txt, or .json pay stubs — Luma remembers them to sharpen your forecast.</p>
+                    <p class="text-xs muted">Upload .pdf, .csv, .txt, or .json pay stubs — Pence remembers them to sharpen your forecast.</p>
                   </div>
                   <div class="flex items-center gap-2">
                     <label class="btn-primary cursor-pointer">Upload File<input id="inputPayStubFile" type="file" accept=".pdf,.csv,.txt,.json" class="hidden"/></label>
@@ -2206,7 +2206,7 @@
               <section class="sheet p-6 space-y-4">
                 <div>
                   <h2 class="display-font text-lg font-bold">Track your credit card coupon books &amp; offers</h2>
-                  <p class="text-xs muted mt-1">Add your cards (like Amex Platinum, Amex Gold, Chase Sapphire Reserve, or Venture X) — Luma automatically tracks used vs. remaining credits from your imported transactions and reminds you before quarterly &amp; monthly benefits reset.</p>
+                  <p class="text-xs muted mt-1">Add your cards (like Amex Platinum, Amex Gold, Chase Sapphire Reserve, or Venture X) — Pence automatically tracks used vs. remaining credits from your imported transactions and reminds you before quarterly &amp; monthly benefits reset.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   ${CARD_TEMPLATES.slice(0, 5).map((t) => `<button type="button" data-quick-card="${t.id}" class="btn-ghost py-2 px-3 text-xs">+ ${esc(t.name)}</button>`).join('')}
@@ -2267,7 +2267,7 @@
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--line);">
                     <div>
                       <h2 class="display-font text-base font-bold">Amex Offers, Chase Offers &amp; Custom Coupons</h2>
-                      <p class="text-xs muted">Paste or upload exported merchant offers — Luma extracts amounts, expiration dates &amp; auto-matches your real transactions.</p>
+                      <p class="text-xs muted">Paste or upload exported merchant offers — Pence extracts amounts, expiration dates &amp; auto-matches your real transactions.</p>
                     </div>
                     <div class="flex gap-1.5 shrink-0">
                       <button type="button" data-open-modal="importOffers" class="btn-primary py-1.5 px-3 text-xs">Import / Paste Offers</button>
@@ -2522,23 +2522,23 @@
         let h = '';
         if (type === 'auth') {
           if (currentUser) {
-            h = `${head('Your Luma Account', currentUser.provider === 'google' ? 'Signed in with Google' : 'Signed in with Email')}<div class="space-y-4">
+            h = `${head('Your Pence Account', currentUser.provider === 'google' ? 'Signed in with Google' : 'Signed in with Email')}<div class="space-y-4">
               <div class="flex items-center gap-3 py-2">
                 <span class="w-11 h-11 rounded-full flex items-center justify-center text-base font-bold shrink-0" style="background: var(--accent); color: #fff;">${esc((currentUser.name || currentUser.email || 'U')[0].toUpperCase())}</span>
                 <div class="min-w-0">
-                  <div class="text-sm font-bold truncate">${esc(currentUser.name || 'Luma User')}</div>
+                  <div class="text-sm font-bold truncate">${esc(currentUser.name || 'Pence User')}</div>
                   <div class="text-xs muted truncate">${esc(currentUser.email)}</div>
                 </div>
               </div>
               <div class="text-xs muted py-2 border-y" style="border-color: var(--line);">
-                ${backendInfo.connected ? 'Synced to your private encrypted Luma server vault.' : 'Saved privately to this account in your browser. Host luma-finance for cross-device encrypted cloud sync.'}
+                ${backendInfo.connected ? 'Synced to your private encrypted Pence server vault.' : 'Saved privately to this account in your browser. Host Pence on Render for cross-device encrypted cloud sync.'}
               </div>
               <button type="button" id="btnSignOut" class="btn-ghost w-full py-2.5 text-xs" style="color: var(--neg);">Sign Out</button>
             </div>`;
           } else {
             const isReg = authModalTab === 'signup';
             const gSvg = '<svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>';
-            h = `${head(isReg ? 'Create your account' : 'Sign in to Luma', 'Keep your finances, pay stubs & subscriptions saved to your account')}<div class="space-y-4">
+            h = `${head(isReg ? 'Create your account' : 'Sign in to Pence', 'Keep your finances, pay stubs & subscriptions saved to your account')}<div class="space-y-4">
               <!-- Google Sign-In -->
               <div id="googleBtnSlot">
                 <button type="button" id="btnGoogleAuth" class="btn-ghost w-full py-2.5 text-xs flex items-center justify-center gap-2.5" style="background: var(--surface);">
@@ -2568,13 +2568,13 @@
               </form>
 
               <div class="text-center text-xs muted pt-1">
-                ${isReg ? 'Already have an account?' : 'New to Luma?'}
+                ${isReg ? 'Already have an account?' : 'New to Pence?'}
                 <button type="button" id="btnToggleAuthTab" class="font-semibold ml-1 cursor-pointer" style="color: var(--accent);">${isReg ? 'Sign in' : 'Create one'}</button>
               </div>
             </div>`;
           }
         } else if (type === 'quickAdd') {
-          h = `${head('Add to Luma')}<div class="divide-y" style="border-color: var(--line);">${[
+          h = `${head('Add to Pence')}<div class="divide-y" style="border-color: var(--line);">${[
             ['addCard', 'Credit Card & Coupon Book', 'Amex Plat, Gold, Sapphire, Venture X & more'],
             ['importOffers', 'Import Card Offers / Coupons', 'Paste or upload Amex / Chase / CapOne offers'],
             ['recurring', 'Subscription or Bill', 'Analyze need vs. cut & due day'],
@@ -2695,7 +2695,7 @@
               </div>
             </div>
 
-            <!-- Optional Luma Backend Server URL (if viewing GitHub Pages instead of Render URL directly) -->
+            <!-- Optional Pence Backend Server URL (if viewing GitHub Pages instead of Render URL directly) -->
             ${!backendInfo.connected ? `
               <form id="fBackendUrl" class="pt-2 border-t space-y-2" style="border-color: var(--line);">
                 <div class="text-xs font-semibold">Render Backend URL <span class="font-normal muted">(or open your Render URL directly)</span></div>
@@ -2774,7 +2774,7 @@
           const cards = state.cards || [];
           const defCardId = cardFilterId !== 'all' ? cardFilterId : (cards[0]?.id || '');
           h = `${head('Import Card Offers & Coupons', 'Paste copied Amex Offers / Chase Offers / CapOne Offers or upload a CSV / TXT / JSON file')}<form id="fImportOffers" class="space-y-3">
-            ${cards.length ? `<select name="cardId" class="field">${cards.map((c) => `<option value="${c.id}" ${c.id === defCardId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '<p class="text-xs muted">No card added yet — Luma will create a General Offers card automatically.</p>'}
+            ${cards.length ? `<select name="cardId" class="field">${cards.map((c) => `<option value="${c.id}" ${c.id === defCardId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '<p class="text-xs muted">No card added yet — Pence will create a General Offers card automatically.</p>'}
             <textarea name="rawText" rows="5" placeholder="Paste offers (one per line), e.g.:\nLululemon - $75 quarterly credit\nDelta Air Lines - Spend $300, get $60 back Expires 12/31/2026\nBest Buy - Get $25 back on $250+ Exp 01/15/2027" class="field text-xs"></textarea>
             <div class="flex items-center justify-between gap-2 text-xs">
               <span class="muted">Or load from file (.csv, .txt, .json)</span>
@@ -3103,7 +3103,7 @@
           setBackendBaseUrl(new FormData(fbu).get('url'));
           await probeBackend();
           openModal('connect');
-          showToast(backendInfo.connected ? 'Connected to Luma backend!' : 'Server URL saved (could not reach /api/health yet)');
+          showToast(backendInfo.connected ? 'Connected to Pence backend!' : 'Server URL saved (could not reach /api/health yet)');
         };
 
         const ins = document.getElementById('inStmt');
@@ -3141,7 +3141,7 @@
             saveState(); openModal('connect');
           };
         });
-        const bej = document.getElementById('bExJ'); if (bej) bej.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })); a.download = 'luma-backup.json'; a.click(); };
+        const bej = document.getElementById('bExJ'); if (bej) bej.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })); a.download = 'pence-backup.json'; a.click(); };
         const inj = document.getElementById('inJ'); if (inj) inj.onchange = (e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { state = hydrateRealState(JSON.parse(r.result)); state.onboardingComplete = true; saveState(); closeModal(); render(); showToast('Backup restored'); } catch { showToast('Invalid JSON file'); } }; r.readAsText(f); };
         const bOnb = document.getElementById('bRunOnboarding'); if (bOnb) bOnb.onclick = () => { state.onboardingComplete = false; onboardingStep = 1; saveState(); closeModal(); render(); };
         const bfr = document.getElementById('bFresh'); if (bfr) bfr.onclick = () => { state = createEmptyState(); onboardingStep = 1; saveState(); closeModal(); render(); showToast('Cleared all data — ready for bank setup'); };
@@ -3323,7 +3323,7 @@
         const rq = document.getElementById('btnRefreshQuotes');
         if (rq) rq.onclick = async () => {
           if (!state.holdings.length) return showToast('Add or import real holdings first.');
-          if (!backendInfo.connected) return showToast('Connect your Luma backend server for live market quotes, or upload an updated brokerage CSV.');
+          if (!backendInfo.connected) return showToast('Connect your Pence backend server for live market quotes, or upload an updated brokerage CSV.');
           try {
             const r = await apiFetch(`/api/quotes?symbols=${encodeURIComponent(state.holdings.map((h) => h.ticker).join(','))}`);
             const d = await r.json();
@@ -3367,7 +3367,7 @@
           <header class="w-full px-5 sm:px-8 py-4 flex items-center justify-between border-b" style="border-color: var(--line); background: var(--bg);">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
-              <span class="display-font text-lg font-bold tracking-tight">Luma</span>
+              <span class="display-font text-lg font-bold tracking-tight">Pence</span>
             </div>
             <button type="button" id="btnGateMode" class="btn-ghost py-1.5 px-3 text-xs">${isDark ? '☀ Light' : '☾ Dark'}</button>
           </header>
@@ -3378,7 +3378,7 @@
                 <div class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center mb-3" style="background: var(--accent); color: #fff;">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 </div>
-                <h1 class="display-font text-2xl font-bold tracking-tight">${isReg ? 'Create your account' : 'Sign in to Luma'}</h1>
+                <h1 class="display-font text-2xl font-bold tracking-tight">${isReg ? 'Create your account' : 'Sign in to Pence'}</h1>
                 <p class="text-sm muted">${isReg ? 'Set up your private personal financial advisor.' : 'Sign in to access your finances, subscriptions & forecasts.'}</p>
               </div>
 
@@ -3413,7 +3413,7 @@
               </div>
 
               <div class="text-center text-sm muted">
-                ${isReg ? 'Already have an account?' : 'New to Luma?'}
+                ${isReg ? 'Already have an account?' : 'New to Pence?'}
                 <button type="button" id="gateToggleTab" class="font-semibold ml-1 cursor-pointer" style="color: var(--accent);">${isReg ? 'Sign in' : 'Create an account'}</button>
               </div>
 
@@ -3437,7 +3437,7 @@
             return;
           }
 
-          // 1. If connected to Luma backend, verify token on server & set HttpOnly session cookie
+          // 1. If connected to Pence backend, verify token on server & set HttpOnly session cookie
           if (backendInfo.connected) {
             try {
               const r = await apiFetch('/api/auth/google', {
@@ -3459,7 +3459,7 @@
               renderAuthGate();
               return;
             } catch {
-              authGateError = 'Could not reach Luma server to verify Google sign-in.';
+              authGateError = 'Could not reach Pence server to verify Google sign-in.';
               renderAuthGate();
               return;
             }
@@ -3618,7 +3618,7 @@
           <header class="w-full px-5 sm:px-8 py-4 flex items-center justify-between border-b" style="border-color: var(--line); background: var(--bg);">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
-              <span class="display-font text-lg font-bold tracking-tight">Luma</span>
+              <span class="display-font text-lg font-bold tracking-tight">Pence</span>
               <span class="text-xs muted ml-2">Step ${onboardingStep} of 2</span>
             </div>
             <div class="flex items-center gap-2">
@@ -3638,7 +3638,7 @@
               ${onboardingStep === 1 ? `
                 <div class="space-y-1.5">
                   <h1 class="display-font text-2xl sm:text-3xl font-bold tracking-tight">Connect your bank &amp; accounts</h1>
-                  <p class="text-sm muted">Welcome, ${esc(currentUser?.name || currentUser?.email || 'there')}. Link your real banks and brokerages so Luma can read your balances, spending, subscriptions, and investments.</p>
+                  <p class="text-sm muted">Welcome, ${esc(currentUser?.name || currentUser?.email || 'there')}. Link your real banks and brokerages so Pence can read your balances, spending, subscriptions, and investments.</p>
                 </div>
 
                 <!-- Live Connected Real Data Summary -->
@@ -3736,7 +3736,7 @@
               ` : `
                 <div class="space-y-1.5">
                   <h1 class="display-font text-2xl sm:text-3xl font-bold tracking-tight">Your state &amp; paycheck</h1>
-                  <p class="text-sm muted">Optional: tell Luma which state you live in and your real paycheck (or upload a pay stub) for accurate take-home &amp; bonus tax forecasts.</p>
+                  <p class="text-sm muted">Optional: tell Pence which state you live in and your real paycheck (or upload a pay stub) for accurate take-home &amp; bonus tax forecasts.</p>
                 </div>
 
                 <form id="onbFormPay" class="sheet p-6 space-y-4">
@@ -3771,7 +3771,7 @@
                   <div class="p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: var(--bg); border-color: var(--line);">
                     <div>
                       <div class="text-xs font-semibold">Or upload a real Pay Stub (.pdf, .csv, .txt, .json)</div>
-                      <div class="text-xs muted">${(pp.stubs || []).length ? `${pp.stubs.length} pay stub(s) saved & calibrated` : 'Luma extracts gross/net/taxes to calibrate your predictions.'}</div>
+                      <div class="text-xs muted">${(pp.stubs || []).length ? `${pp.stubs.length} pay stub(s) saved & calibrated` : 'Pence extracts gross/net/taxes to calibrate your predictions.'}</div>
                     </div>
                     <label class="btn-ghost py-1.5 px-3 text-xs cursor-pointer shrink-0 text-center">
                       Upload Pay Stub
@@ -3781,7 +3781,7 @@
 
                   <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--line);">
                     <button type="button" id="onbPrevStep" class="btn-ghost py-2 px-4 text-xs">← Back</button>
-                    <button type="submit" class="btn-primary py-2.5 px-6 text-sm">Finish &amp; Open Luma</button>
+                    <button type="submit" class="btn-primary py-2.5 px-6 text-sm">Finish &amp; Open Pence</button>
                   </div>
                 </form>
               `}
@@ -3835,7 +3835,7 @@
           setBackendBaseUrl(new FormData(fSrv).get('url'));
           await probeBackend();
           renderOnboarding();
-          showToast(backendInfo.connected ? 'Connected to your Luma server!' : 'Saved URL (could not reach /api/health)');
+          showToast(backendInfo.connected ? 'Connected to your Pence server!' : 'Saved URL (could not reach /api/health)');
         };
 
         const inStmt = document.getElementById('onbInputStmt');
@@ -3910,7 +3910,7 @@
           state.onboardingComplete = true;
           saveState();
           render();
-          showToast('Your Luma workspace is ready!');
+          showToast('Your Pence workspace is ready!');
         };
       }
 

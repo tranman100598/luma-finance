@@ -28,7 +28,7 @@ async function fetchFinnhubQuote(symbol, apiKey, fetchImpl) {
 async function fetchYahooQuote(symbol, fetchImpl) {
   const res = await fetchImpl(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=2d`,
-    { headers: { 'User-Agent': 'LumaFinance/1.0' } }
+    { headers: { 'User-Agent': 'PenceFinance/1.0' } }
   );
   if (!res.ok) return null;
   const data = await res.json();

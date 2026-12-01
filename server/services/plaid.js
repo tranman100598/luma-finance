@@ -37,11 +37,11 @@ async function plaidPost(endpoint, body, fetchImpl = fetch) {
   return data;
 }
 
-export async function createPlaidLinkToken(userId = 'luma-owner', fetchImpl = fetch, mode = 'bank') {
+export async function createPlaidLinkToken(userId = 'pence-owner', fetchImpl = fetch, mode = 'bank') {
   const isBrokerage = mode === 'brokerage';
   const payload = {
     user: { client_user_id: userId },
-    client_name: 'Luma Personal Finance',
+    client_name: 'Pence Personal Finance',
     products: isBrokerage ? ['investments'] : ['transactions'],
     optional_products: isBrokerage ? ['transactions'] : ['investments', 'liabilities'],
     country_codes: ['US'],

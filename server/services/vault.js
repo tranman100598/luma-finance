@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Multi-user AES-256-GCM encrypted vault for Luma financial state,
+ * Multi-user AES-256-GCM encrypted vault for Pence financial state,
  * bank/brokerage access tokens, and user accounts.
  */
 export class EncryptedVault {
-  constructor(dataDir = process.env.LUMA_DATA_DIR || path.resolve(process.cwd(), 'data')) {
+  constructor(dataDir = process.env.PENCE_DATA_DIR || process.env.LUMA_DATA_DIR || path.resolve(process.cwd(), 'data')) {
     this.dataDir = dataDir;
     this.usersDir = path.join(this.dataDir, 'users');
     this.keyFile = path.join(this.dataDir, '.vault.key');
@@ -17,7 +17,7 @@ export class EncryptedVault {
   }
 
   #resolveKey() {
-    const envKey = (process.env.LUMA_ENCRYPTION_KEY || '').trim();
+    const envKey = (process.env.PENCE_ENCRYPTION_KEY || process.env.LUMA_ENCRYPTION_KEY || '').trim();
     if (envKey) {
       if (/^[0-9a-fA-F]{64}$/.test(envKey)) return Buffer.from(envKey, 'hex');
       return crypto.createHash('sha256').update(envKey).digest();

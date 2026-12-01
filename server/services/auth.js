@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
  * 2. Google Sign-In (verifies Google Identity Services ID token against GOOGLE_CLIENT_ID)
  */
 
-const COOKIE_NAME = 'luma_session';
+const COOKIE_NAME = 'pence_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 export function hashPassword(password) {
@@ -93,7 +93,7 @@ export function isEmailAllowed(email) {
 
 function assertEmailAllowed(email) {
   if (!isEmailAllowed(email)) {
-    throw new Error('This private Luma instance is restricted to approved email addresses.');
+    throw new Error('This private Pence instance is restricted to approved email addresses.');
   }
 }
 
