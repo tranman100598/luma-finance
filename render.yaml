@@ -14,7 +14,7 @@ services:
       - key: CORS_ORIGIN
         value: https://tranman100598.github.io
       - key: GOOGLE_CLIENT_ID
-        sync: false
+        value: 193858411781-oa51g7m9p9p5dfgonat9jb49nbm82dm5.apps.googleusercontent.com
       - key: PLAID_ENV
         value: sandbox
       - key: PLAID_CLIENT_ID

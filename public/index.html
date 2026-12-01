@@ -471,6 +471,21 @@
       const SESSION_KEY = 'luma_local_session_v1';
       const MODE_KEY = 'luma_ui_mode_v1';
       const BACKEND_URL_KEY = 'luma_backend_url_v1';
+      const DEFAULT_GOOGLE_CLIENT_ID = '193858411781-oa51g7m9p9p5dfgonat9jb49nbm82dm5.apps.googleusercontent.com';
+
+      function activeGoogleClientId() {
+        return backendInfo.googleClientId || DEFAULT_GOOGLE_CLIENT_ID;
+      }
+
+      function parseGoogleJwt(token) {
+        const parts = String(token || '').split('.');
+        if (parts.length !== 3) throw new Error('Invalid Google ID token');
+        const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+        const bin = atob(padded);
+        const json = decodeURIComponent(Array.from(bin).map((c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+        return JSON.parse(json);
+      }
 
       function loadSavedMode() {
         try { return localStorage.getItem(MODE_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
@@ -2114,6 +2129,7 @@
         const bSO = document.getElementById('btnSignOut');
         if (bSO) bSO.onclick = async () => {
           if (backendInfo.connected) { await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
+          try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch {}
           const mode = state.uiMode || loadSavedMode();
           saveLocalSession(null);
           state = { ...createEmptyState(), uiMode: mode };
@@ -2327,7 +2343,13 @@
         const mb = document.getElementById('btnAuthMobile');
         if (currentUser) {
           const initial = (currentUser.name || currentUser.email || 'U')[0].toUpperCase();
-          if (av) av.textContent = initial;
+          if (av) {
+            if (currentUser.picture) {
+              av.innerHTML = `<img src="${esc(currentUser.picture)}" alt="" referrerpolicy="no-referrer" class="w-6 h-6 rounded-full object-cover"/>`;
+            } else {
+              av.textContent = initial;
+            }
+          }
           if (nm) nm.textContent = currentUser.name || currentUser.email;
           if (sb) sb.textContent = currentUser.email;
           if (mb) mb.textContent = initial;
@@ -2480,19 +2502,12 @@
               </div>
 
               <div class="sheet p-6 space-y-4">
-                <div id="gateGoogleSlot">
+                <div id="gateGoogleSlot" class="flex justify-center min-h-[44px]">
                   <button type="button" id="gateBtnGoogle" class="btn-ghost w-full py-2.5 text-sm flex items-center justify-center gap-2.5" style="background: var(--surface);">
                     ${gSvg}
                     <span>Continue with Google</span>
                   </button>
                 </div>
-
-                <form id="gateGoogleForm" class="${showGateGoogleForm ? '' : 'hidden'} space-y-2.5 p-3.5 rounded-xl border" style="background: var(--bg); border-color: var(--line);">
-                  <div class="text-xs font-semibold">Sign in with your Google email</div>
-                  <input name="email" type="email" required placeholder="you@gmail.com" class="field py-2 text-xs"/>
-                  <input name="name" type="text" placeholder="Your name (optional)" class="field py-2 text-xs"/>
-                  <button type="submit" class="btn-primary w-full py-2 text-xs">Continue with Google</button>
-                </form>
 
                 <div class="flex items-center gap-3 text-xs muted">
                   <span class="flex-1 border-t" style="border-color: var(--line);"></span>
@@ -2532,48 +2547,112 @@
         const bt = document.getElementById('gateToggleTab');
         if (bt) bt.onclick = () => { authModalTab = isReg ? 'signin' : 'signup'; authGateError = ''; renderAuthGate(); };
 
+        // Mount real Google Identity Services login button (handles async script loading cleanly)
+        const handleGoogleCredential = async (resp) => {
+          const clientId = activeGoogleClientId();
+          if (!resp?.credential) {
+            authGateError = 'Google Sign-In did not return a credential. Please try again.';
+            renderAuthGate();
+            return;
+          }
+
+          // 1. If connected to Luma backend, verify token on server & set HttpOnly session cookie
+          if (backendInfo.connected) {
+            try {
+              const r = await apiFetch('/api/auth/google', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ credential: resp.credential })
+              });
+              const d = await r.json();
+              if (r.ok && d.user) {
+                authGateError = '';
+                saveLocalSession(d.user);
+                state = d.hasData && d.state ? hydrateRealState(d.state) : loadState();
+                onboardingStep = 1;
+                saveState();
+                render();
+                showToast(`Signed in with Google as ${d.user.name}`);
+                return;
+              }
+              authGateError = d.error || 'Google Sign-In failed on server.';
+              renderAuthGate();
+              return;
+            } catch {
+              authGateError = 'Could not reach Luma server to verify Google sign-in.';
+              renderAuthGate();
+              return;
+            }
+          }
+
+          // 2. Static web deployment (GitHub Pages): decode signed Google ID token returned by accounts.google.com
+          try {
+            const payload = parseGoogleJwt(resp.credential);
+            if (!payload?.email) throw new Error('Missing email in Google token');
+            if (payload.aud && clientId && payload.aud !== clientId) throw new Error('Google client ID mismatch');
+            if (payload.exp && Date.now() / 1000 > payload.exp) throw new Error('Google sign-in token expired');
+            authGateError = '';
+            saveLocalSession({
+              id: `g-${payload.sub || payload.email}`,
+              email: String(payload.email).toLowerCase(),
+              name: payload.name || payload.given_name || payload.email.split('@')[0],
+              picture: payload.picture || '',
+              provider: 'google'
+            });
+            state = loadState();
+            onboardingStep = 1;
+            saveState();
+            render();
+            showToast(`Signed in with Google as ${currentUser.name}`);
+          } catch (err) {
+            authGateError = err.message || 'Could not complete Google Sign-In.';
+            renderAuthGate();
+          }
+        };
+
+        const mountGoogleButton = (attempt = 0) => {
+          if (currentUser) return;
+          const slot = document.getElementById('gateGoogleSlot');
+          if (!slot) return;
+          const clientId = activeGoogleClientId();
+          if (clientId && window.google?.accounts?.id) {
+            try {
+              window.google.accounts.id.initialize({
+                client_id: clientId,
+                callback: handleGoogleCredential,
+                auto_select: false,
+                cancel_on_tap_outside: true
+              });
+              slot.innerHTML = '';
+              const btnW = Math.min(350, Math.max(240, slot.clientWidth || 348));
+              window.google.accounts.id.renderButton(slot, {
+                type: 'standard',
+                theme: isDark ? 'filled_black' : 'outline',
+                size: 'large',
+                text: 'continue_with',
+                shape: 'pill',
+                width: btnW
+              });
+            } catch {
+              // Keep fallback button clickable if GIS fails to initialize
+            }
+          } else if (attempt < 35 && window.location.protocol !== 'file:' && window.location.protocol !== 'about:') {
+            setTimeout(() => mountGoogleButton(attempt + 1), 150);
+          }
+        };
+
         const bg = document.getElementById('gateBtnGoogle');
         if (bg) {
-          if (backendInfo.connected && backendInfo.googleClientId && window.google?.accounts?.id) {
-            window.google.accounts.id.initialize({
-              client_id: backendInfo.googleClientId,
-              callback: async (resp) => {
-                const r = await apiFetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
-                const d = await r.json();
-                if (r.ok && d.user) {
-                  authGateError = '';
-                  saveLocalSession(d.user);
-                  state = d.hasData && d.state ? hydrateRealState(d.state) : loadState();
-                  onboardingStep = 1;
-                  saveState();
-                  render(); showToast(`Signed in as ${d.user.name}`);
-                } else {
-                  authGateError = d.error || 'Google Sign-In failed';
-                  renderAuthGate();
-                }
-              }
-            });
-            window.google.accounts.id.renderButton(document.getElementById('gateGoogleSlot'), { theme: isDark ? 'filled_black' : 'outline', size: 'large', width: 350, shape: 'pill' });
-          } else {
-            bg.onclick = () => { showGateGoogleForm = !showGateGoogleForm; authGateError = ''; renderAuthGate(); };
-          }
+          bg.onclick = () => {
+            if (window.google?.accounts?.id) {
+              mountGoogleButton(0);
+              window.google.accounts.id.prompt();
+            } else {
+              authGateError = 'Official Google Sign-In requires opening the live app (https://tranman100598.github.io/luma-finance/) with internet access to Google.';
+              renderAuthGate();
+            }
+          };
         }
-
-        const fgg = document.getElementById('gateGoogleForm');
-        if (fgg) fgg.onsubmit = (e) => {
-          e.preventDefault();
-          const fd = new FormData(fgg);
-          const email = String(fd.get('email') || '').trim().toLowerCase();
-          const name = String(fd.get('name') || '').trim() || email.split('@')[0];
-          authGateError = '';
-          showGateGoogleForm = false;
-          saveLocalSession({ id: `g-${email}`, email, name, provider: 'google' });
-          state = loadState();
-          onboardingStep = 1;
-          saveState();
-          render();
-          showToast(`Signed in with Google (${email})`);
-        };
+        mountGoogleButton(0);
 
         const fge = document.getElementById('gateEmailForm');
         if (fge) fge.onsubmit = async (e) => {
