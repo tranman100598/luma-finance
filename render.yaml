@@ -31,5 +31,7 @@ services:
         sync: false
       - key: PLAID_SECRET
         sync: false
+      - key: PLAID_REDIRECT_URI
+        sync: false
       - key: FINNHUB_API_KEY
         sync: false
