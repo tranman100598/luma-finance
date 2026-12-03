@@ -777,6 +777,7 @@
               state = createEmptyState();
             }
             render();
+            if (currentUser) resumePlaidOAuthIfNeeded();
           }
         } catch {
           backendInfo.connected = false;
@@ -1033,34 +1034,62 @@
             return openModal('mfaSetup');
           }
           if (!r.ok || !d.link_token) return showToast(d.error || 'Could not start Plaid Link');
-          const handler = window.Plaid.create({
-            token: d.link_token,
-            onSuccess: async (public_token, metadata) => {
-              const instName = metadata?.institution?.name || 'Linked Institution';
-              const ex = await apiFetch('/api/plaid/exchange', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ public_token, institution: instName })
-              });
-              const exData = await ex.json();
-              if (ex.ok && exData.state) {
-                const keepOnb = state.onboardingComplete;
-                state = hydrateRealState(exData.state);
-                state.onboardingComplete = keepOnb;
-                backendInfo.linkedPlaidCount = (backendInfo.linkedPlaidCount || 0) + 1;
-                detectSubscriptionsFromTransactions(state.transactions);
-                const newCards = autoDetectCardsFromData();
-                saveState();
-                showToast(`Connected ${instName} via Plaid (${exData.syncedAccounts || 0} accounts${newCards ? `, +${newCards} card coupon book` : ''})`);
-                if (onDone) onDone();
-                else render();
-              } else {
-                showToast(exData.error || 'Plaid exchange failed');
-              }
-            }
-          });
-          handler.open();
+          try { sessionStorage.setItem('pence_plaid_link_token', d.link_token); } catch {}
+          openPlaidHandler(d.link_token, null, onDone);
         } catch {
           showToast('Failed to open Plaid Link');
+        }
+      }
+
+      function openPlaidHandler(linkToken, receivedRedirectUri = null, onDone = null) {
+        if (!window.Plaid?.create) return showToast('Plaid Link SDK still loading — try again in a second.');
+        const cfg = {
+          token: linkToken,
+          onSuccess: async (public_token, metadata) => {
+            try { sessionStorage.removeItem('pence_plaid_link_token'); } catch {}
+            if (receivedRedirectUri && window.history?.replaceState) {
+              try { window.history.replaceState({}, document.title, window.location.pathname); } catch {}
+            }
+            const instName = metadata?.institution?.name || 'Linked Institution';
+            const ex = await apiFetch('/api/plaid/exchange', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ public_token, institution: instName })
+            });
+            const exData = await ex.json();
+            if (ex.ok && exData.state) {
+              const keepOnb = state.onboardingComplete;
+              state = hydrateRealState(exData.state);
+              state.onboardingComplete = keepOnb;
+              backendInfo.linkedPlaidCount = (backendInfo.linkedPlaidCount || 0) + 1;
+              detectSubscriptionsFromTransactions(state.transactions);
+              const newCards = autoDetectCardsFromData();
+              saveState();
+              showToast(`Connected ${instName} via Plaid (${exData.syncedAccounts || 0} accounts${newCards ? `, +${newCards} card coupon book` : ''})`);
+              if (onDone) onDone();
+              else render();
+            } else {
+              showToast(exData.error || 'Plaid exchange failed');
+            }
+          },
+          onExit: () => {
+            if (receivedRedirectUri && window.history?.replaceState) {
+              try { window.history.replaceState({}, document.title, window.location.pathname); } catch {}
+            }
+          }
+        };
+        if (receivedRedirectUri) cfg.receivedRedirectUri = receivedRedirectUri;
+        window.Plaid.create(cfg).open();
+      }
+
+      function resumePlaidOAuthIfNeeded(attempt = 0) {
+        if (!String(window.location.search || '').includes('oauth_state_id=')) return;
+        let savedToken = '';
+        try { savedToken = sessionStorage.getItem('pence_plaid_link_token') || ''; } catch {}
+        if (!savedToken) return;
+        if (window.Plaid?.create) {
+          openPlaidHandler(savedToken, window.location.href);
+        } else if (attempt < 35) {
+          setTimeout(() => resumePlaidOAuthIfNeeded(attempt + 1), 150);
         }
       }
 
