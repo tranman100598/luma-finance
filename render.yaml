@@ -17,8 +17,12 @@ services:
         value: 193858411781-oa51g7m9p9p5dfgonat9jb49nbm82dm5.apps.googleusercontent.com
       - key: ALLOWED_EMAILS
         sync: false
+      - key: OWNER_EMAILS
+        sync: false
       - key: PLAID_ENV
         value: sandbox
+      - key: PLAID_REQUIRE_MFA
+        value: "true"
       - key: PLAID_MAX_ITEMS
         value: "10"
       - key: PLAID_SYNC_COOLDOWN_MINUTES

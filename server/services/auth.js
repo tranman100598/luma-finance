@@ -1,13 +1,17 @@
 import crypto from 'node:crypto';
+import { buildOtpAuthUri, generateTotpSecret, verifyTotpCode } from './totp.js';
 
 /**
- * Multi-user authentication service supporting:
+ * Multi-user authentication, RBAC, and TOTP MFA service supporting:
  * 1. Email + Password (scrypt salted hashing + HMAC-SHA256 signed HttpOnly session cookies)
  * 2. Google Sign-In (verifies Google Identity Services ID token against GOOGLE_CLIENT_ID)
+ * 3. Role-Based Access Control (owner vs. member) + ALLOWED_EMAILS allowlist
+ * 4. RFC 6238 TOTP Authenticator App MFA (required before Plaid Link)
  */
 
 const COOKIE_NAME = 'pence_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const MFA_PENDING_TTL_MS = 10 * 60 * 1000; // 10 minutes for pending 2FA challenge
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -24,14 +28,40 @@ export function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-export function createSessionToken(user, secret) {
+function resolveUserRole(email, existingUsersCount) {
+  const norm = String(email || '').trim().toLowerCase();
+  const explicitOwners = String(process.env.OWNER_EMAILS || process.env.ALLOWED_EMAILS || '')
+    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (explicitOwners.length > 0) {
+    return explicitOwners.includes(norm) ? 'owner' : 'member';
+  }
+  return existingUsersCount === 0 ? 'owner' : 'member';
+}
+
+export function publicUserView(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    provider: user.provider || 'email',
+    picture: user.picture || '',
+    role: user.role || 'owner',
+    mfaEnabled: Boolean(user.mfaEnabled && user.mfaSecret)
+  };
+}
+
+export function createSessionToken(user, secret, { mfaVerified = !user.mfaEnabled } = {}) {
+  const ttl = mfaVerified ? SESSION_TTL_MS : MFA_PENDING_TTL_MS;
   const payload = {
     uid: user.id,
     email: user.email,
     name: user.name,
     provider: user.provider || 'email',
     picture: user.picture || '',
-    exp: Date.now() + SESSION_TTL_MS
+    role: user.role || 'owner',
+    mfaEnabled: Boolean(user.mfaEnabled),
+    mfaVerified: Boolean(mfaVerified),
+    exp: Date.now() + ttl
   };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
@@ -115,12 +145,15 @@ export function registerEmailUser(vault, { email, password, name }) {
     email: normEmail,
     name: String(name || '').trim() || normEmail.split('@')[0],
     provider: 'email',
+    role: resolveUserRole(normEmail, db.users.length),
+    mfaEnabled: false,
+    mfaSecret: '',
     passwordHash: hashPassword(password),
     createdAt: new Date().toISOString()
   };
   db.users.push(user);
   vault.writeAccounts(db);
-  return { id: user.id, email: user.email, name: user.name, provider: 'email' };
+  return publicUserView(user);
 }
 
 export function loginEmailUser(vault, { email, password }) {
@@ -131,7 +164,11 @@ export function loginEmailUser(vault, { email, password }) {
   if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
     throw new Error('Invalid email or password.');
   }
-  return { id: user.id, email: user.email, name: user.name, provider: user.provider || 'email', picture: user.picture || '' };
+  if (!user.role) {
+    user.role = resolveUserRole(normEmail, 0);
+    vault.writeAccounts(db);
+  }
+  return publicUserView(user);
 }
 
 export async function verifyGoogleCredential(vault, credential, fetchImpl = fetch) {
@@ -165,10 +202,73 @@ export async function verifyGoogleCredential(vault, credential, fetchImpl = fetc
       name: info.name || normEmail.split('@')[0],
       picture: info.picture || '',
       provider: 'google',
+      role: resolveUserRole(normEmail, db.users.length),
+      mfaEnabled: false,
+      mfaSecret: '',
       createdAt: new Date().toISOString()
     };
     db.users.push(user);
     vault.writeAccounts(db);
+  } else if (!user.role) {
+    user.role = resolveUserRole(normEmail, 0);
+    vault.writeAccounts(db);
   }
-  return { id: user.id, email: user.email, name: user.name, picture: user.picture || '', provider: 'google' };
+  return publicUserView(user);
+}
+
+export function startMfaSetup(vault, userId) {
+  const db = vault.readAccounts();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new Error('Account not found.');
+  const secret = generateTotpSecret();
+  user.mfaPendingSecret = secret;
+  vault.writeAccounts(db);
+  return {
+    secret,
+    otpauthUri: buildOtpAuthUri({ secret, email: user.email, issuer: 'Pence' })
+  };
+}
+
+export function confirmMfaSetup(vault, userId, code) {
+  const db = vault.readAccounts();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user || !user.mfaPendingSecret) {
+    throw new Error('No pending MFA setup found. Start MFA setup first.');
+  }
+  if (!verifyTotpCode(user.mfaPendingSecret, code)) {
+    throw new Error('Invalid 6-digit authenticator code. Please try again.');
+  }
+  user.mfaSecret = user.mfaPendingSecret;
+  user.mfaEnabled = true;
+  delete user.mfaPendingSecret;
+  vault.writeAccounts(db);
+  return publicUserView(user);
+}
+
+export function verifyUserMfaLogin(vault, userId, code) {
+  const db = vault.readAccounts();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user || !user.mfaEnabled || !user.mfaSecret) {
+    throw new Error('MFA is not enabled on this account.');
+  }
+  if (!verifyTotpCode(user.mfaSecret, code)) {
+    throw new Error('Invalid 6-digit authenticator code.');
+  }
+  return publicUserView(user);
+}
+
+export function disableUserMfa(vault, userId, code) {
+  const db = vault.readAccounts();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user || !user.mfaEnabled || !user.mfaSecret) {
+    throw new Error('MFA is not currently enabled.');
+  }
+  if (!verifyTotpCode(user.mfaSecret, code)) {
+    throw new Error('Enter your current 6-digit authenticator code to disable MFA.');
+  }
+  user.mfaEnabled = false;
+  user.mfaSecret = '';
+  delete user.mfaPendingSecret;
+  vault.writeAccounts(db);
+  return publicUserView(user);
 }

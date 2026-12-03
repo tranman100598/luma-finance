@@ -6,6 +6,7 @@ import path from 'node:path';
 import { EncryptedVault } from '../server/services/vault.js';
 import { decodeSetupToken, mergeSimpleFINIntoState } from '../server/services/simplefin.js';
 import { parseStatement } from '../server/services/importer.js';
+import { generateTotpCode } from '../server/services/totp.js';
 import { createApp } from '../server/index.js';
 
 test('EncryptedVault encrypts state and bank secrets at rest', () => {
@@ -277,9 +278,52 @@ test('Plaid billing guardrails enforce ALLOWED_EMAILS, PLAID_MAX_ITEMS, /item/re
       body: JSON.stringify({ name: 'Owner', email: 'owner@gmail.com', password: 'password123' })
     });
     assert.equal(owner.status, 201);
-    const cookie = owner.headers.get('set-cookie').split(';')[0];
+    let cookie = owner.headers.get('set-cookie').split(';')[0];
 
-    // 3. Link 1st bank succeeds
+    // 2b. Plaid Link MUST be blocked before consumer TOTP MFA is enabled
+    const ltBeforeMfa = await fetch(`${base}/api/plaid/link-token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ mode: 'brokerage' })
+    });
+    assert.equal(ltBeforeMfa.status, 403);
+    const ltBeforeMfaBody = await ltBeforeMfa.json();
+    assert.equal(ltBeforeMfaBody.mfaSetupRequired, true);
+
+    // 2c. Enroll TOTP MFA & confirm with live RFC 6238 code
+    const setupRes = await fetch(`${base}/api/auth/mfa/setup`, { method: 'POST', headers: { Cookie: cookie } });
+    assert.equal(setupRes.status, 200);
+    const { secret, otpauthUri } = await setupRes.json();
+    assert.equal(typeof secret, 'string');
+    assert.equal(otpauthUri.startsWith('otpauth://totp/'), true);
+
+    const confirmRes = await fetch(`${base}/api/auth/mfa/confirm`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ code: generateTotpCode(secret) })
+    });
+    assert.equal(confirmRes.status, 200);
+    cookie = confirmRes.headers.get('set-cookie').split(';')[0];
+
+    // 2d. Subsequent login must require MFA verification before /api/state or Plaid access
+    const reLogin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@gmail.com', password: 'password123' })
+    });
+    assert.equal(reLogin.status, 200);
+    const reLoginBody = await reLogin.json();
+    assert.equal(reLoginBody.mfaRequired, true);
+    const pendingCookie = reLogin.headers.get('set-cookie').split(';')[0];
+
+    const blockedState = await fetch(`${base}/api/state`, { headers: { Cookie: pendingCookie } });
+    assert.equal(blockedState.status, 403);
+
+    const verifyRes = await fetch(`${base}/api/auth/mfa/verify`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: pendingCookie },
+      body: JSON.stringify({ code: generateTotpCode(secret) })
+    });
+    assert.equal(verifyRes.status, 200);
+    cookie = verifyRes.headers.get('set-cookie').split(';')[0];
+
+    // 3. Link 1st bank succeeds now that MFA is active & verified
     const lt1 = await fetch(`${base}/api/plaid/link-token`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({ mode: 'brokerage' })
@@ -314,6 +358,59 @@ test('Plaid billing guardrails enforce ALLOWED_EMAILS, PLAID_MAX_ITEMS, /item/re
     delete process.env.PLAID_SECRET;
     delete process.env.PLAID_MAX_ITEMS;
     delete process.env.PLAID_SYNC_COOLDOWN_MINUTES;
+    server.close();
+  }
+});
+
+test('RBAC restricts bank linking and sync endpoints to owner role while isolating member state', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'luma-rbac-'));
+  const vault = new EncryptedVault(dir);
+  process.env.PLAID_CLIENT_ID = 'test-client';
+  process.env.PLAID_SECRET = 'test-secret';
+
+  const app = createApp({ vault });
+  const server = app.listen(0);
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    // First registered user becomes 'owner'
+    const ownerRes = await fetch(`${base}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Owner', email: 'admin@example.com', password: 'password123' })
+    });
+    assert.equal(ownerRes.status, 201);
+    const ownerBody = await ownerRes.json();
+    assert.equal(ownerBody.user.role, 'owner');
+
+    // Second registered user gets 'member' role
+    const memberRes = await fetch(`${base}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Member', email: 'member@example.com', password: 'password123' })
+    });
+    assert.equal(memberRes.status, 201);
+    const memberBody = await memberRes.json();
+    assert.equal(memberBody.user.role, 'member');
+    const memberCookie = memberRes.headers.get('set-cookie').split(';')[0];
+
+    // Member can access their own /api/state
+    const stateRes = await fetch(`${base}/api/state`, { headers: { Cookie: memberCookie } });
+    assert.equal(stateRes.status, 200);
+
+    // Member MUST be blocked by RBAC on Plaid Link & bank sync endpoints
+    const plaidBlocked = await fetch(`${base}/api/plaid/link-token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: memberCookie },
+      body: JSON.stringify({ mode: 'bank' })
+    });
+    assert.equal(plaidBlocked.status, 403);
+
+    const syncBlocked = await fetch(`${base}/api/sync`, {
+      method: 'POST', headers: { Cookie: memberCookie }
+    });
+    assert.equal(syncBlocked.status, 403);
+  } finally {
+    delete process.env.PLAID_CLIENT_ID;
+    delete process.env.PLAID_SECRET;
     server.close();
   }
 });

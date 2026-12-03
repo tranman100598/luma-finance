@@ -5,12 +5,16 @@ import { fileURLToPath } from 'node:url';
 import { EncryptedVault } from './services/vault.js';
 import {
   clearSessionCookie,
+  confirmMfaSetup,
   createSessionToken,
+  disableUserMfa,
   getSessionFromReq,
   loginEmailUser,
   registerEmailUser,
   setSessionCookie,
-  verifyGoogleCredential
+  startMfaSetup,
+  verifyGoogleCredential,
+  verifyUserMfaLogin
 } from './services/auth.js';
 import { claimSetupToken, fetchSimpleFINAccounts, mergeSimpleFINIntoState } from './services/simplefin.js';
 import {
@@ -49,23 +53,68 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     next();
   });
 
-  const requireAuth = (req, res, next) => {
+  const requireSession = (req, res, next) => {
     if (!req.user?.uid) {
       return res.status(401).json({ error: 'Authentication required. Please sign in.' });
     }
     return next();
   };
 
+  const requireAuth = (req, res, next) => {
+    if (!req.user?.uid) {
+      return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    }
+    if (req.user.mfaEnabled && !req.user.mfaVerified) {
+      return res.status(403).json({ error: '2-Factor Authentication verification required.', mfaRequired: true });
+    }
+    return next();
+  };
+
+  // RBAC: restrict sensitive bank linking & sync actions to the owner role
+  const requireOwner = (req, res, next) => {
+    if ((req.user?.role || 'member') !== 'owner') {
+      return res.status(403).json({ error: 'Owner role required for bank connection management.' });
+    }
+    return next();
+  };
+
+  // Enforce consumer MFA before surfacing Plaid Link (Plaid security requirement)
+  const isMfaRequiredForPlaid = () => String(process.env.PLAID_REQUIRE_MFA || 'true').toLowerCase() !== 'false';
+  const requireMfaForPlaid = (req, res, next) => {
+    if (isMfaRequiredForPlaid() && (!req.user?.mfaEnabled || !req.user?.mfaVerified)) {
+      return res.status(403).json({
+        error: 'Enable 2-Factor Authentication (MFA) on your account before connecting a bank via Plaid.',
+        mfaSetupRequired: true
+      });
+    }
+    return next();
+  };
+
+  const sessionUserResponse = (u) => (u ? {
+    id: u.uid,
+    email: u.email,
+    name: u.name,
+    provider: u.provider,
+    picture: u.picture || '',
+    role: u.role || 'owner',
+    mfaEnabled: Boolean(u.mfaEnabled),
+    mfaVerified: Boolean(u.mfaVerified)
+  } : null);
+
   // Health & configured capabilities
   app.get('/api/health', (req, res) => {
-    const secrets = req.user?.uid ? vault.getSecrets(req.user.uid) : null;
+    const fullyAuthed = Boolean(req.user?.uid && (!req.user.mfaEnabled || req.user.mfaVerified));
+    const secrets = fullyAuthed ? vault.getSecrets(req.user.uid) : null;
     const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     res.json({
       ok: true,
-      user: req.user ? { id: req.user.uid, email: req.user.email, name: req.user.name, provider: req.user.provider, picture: req.user.picture } : null,
+      user: fullyAuthed ? sessionUserResponse(req.user) : null,
+      mfaPending: Boolean(req.user?.uid && req.user.mfaEnabled && !req.user.mfaVerified),
+      pendingUser: req.user?.uid && req.user.mfaEnabled && !req.user.mfaVerified ? { email: req.user.email, name: req.user.name } : null,
       googleClientId: googleClientId || null,
       plaidConfigured: isPlaidConfigured(),
       plaidEnv: process.env.PLAID_ENV || 'sandbox',
+      plaidRequiresMfa: isMfaRequiredForPlaid(),
       simplefinConfigured: secrets ? secrets.simplefinAccessUrls.length > 0 : false,
       linkedSimpleFINCount: secrets ? secrets.simplefinAccessUrls.length : 0,
       linkedPlaidCount: secrets ? secrets.plaidItems.length : 0,
@@ -74,20 +123,22 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // ============================================================
-  // AUTH ROUTES (Email + Password & Google Sign-In)
+  // AUTH, RBAC & TOTP MFA ROUTES
   // ============================================================
 
   app.get('/api/auth/me', (req, res) => {
+    const fullyAuthed = Boolean(req.user?.uid && (!req.user.mfaEnabled || req.user.mfaVerified));
     res.json({
       ok: true,
-      user: req.user ? { id: req.user.uid, email: req.user.email, name: req.user.name, provider: req.user.provider, picture: req.user.picture } : null
+      user: fullyAuthed ? sessionUserResponse(req.user) : null,
+      mfaPending: Boolean(req.user?.uid && req.user.mfaEnabled && !req.user.mfaVerified)
     });
   });
 
   app.post('/api/auth/register', (req, res) => {
     try {
       const user = registerEmailUser(vault, req.body || {});
-      const token = createSessionToken(user, vault.getSigningSecret());
+      const token = createSessionToken(user, vault.getSigningSecret(), { mfaVerified: true });
       setSessionCookie(res, token);
       res.status(201).json({ ok: true, user });
     } catch (err) {
@@ -98,10 +149,14 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   app.post('/api/auth/login', (req, res) => {
     try {
       const user = loginEmailUser(vault, req.body || {});
-      const token = createSessionToken(user, vault.getSigningSecret());
+      const mfaRequired = Boolean(user.mfaEnabled);
+      const token = createSessionToken(user, vault.getSigningSecret(), { mfaVerified: !mfaRequired });
       setSessionCookie(res, token);
+      if (mfaRequired) {
+        return res.json({ ok: true, mfaRequired: true, user: { email: user.email, name: user.name } });
+      }
       const saved = vault.getState(user.id);
-      res.json({ ok: true, user, hasData: Boolean(saved), state: saved });
+      res.json({ ok: true, mfaRequired: false, user, hasData: Boolean(saved), state: saved });
     } catch (err) {
       res.status(401).json({ error: err.message || 'Sign-in failed' });
     }
@@ -111,12 +166,60 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     try {
       const { credential } = req.body || {};
       const user = await verifyGoogleCredential(vault, credential, fetchImpl);
-      const token = createSessionToken(user, vault.getSigningSecret());
+      const mfaRequired = Boolean(user.mfaEnabled);
+      const token = createSessionToken(user, vault.getSigningSecret(), { mfaVerified: !mfaRequired });
       setSessionCookie(res, token);
+      if (mfaRequired) {
+        return res.json({ ok: true, mfaRequired: true, user: { email: user.email, name: user.name } });
+      }
       const saved = vault.getState(user.id);
-      res.json({ ok: true, user, hasData: Boolean(saved), state: saved });
+      res.json({ ok: true, mfaRequired: false, user, hasData: Boolean(saved), state: saved });
     } catch (err) {
       res.status(401).json({ error: err.message || 'Google Sign-In failed' });
+    }
+  });
+
+  // TOTP 2FA Setup, Confirmation, Login Verification & Disable
+  app.post('/api/auth/mfa/setup', requireAuth, (req, res) => {
+    try {
+      const setup = startMfaSetup(vault, req.user.uid);
+      res.json({ ok: true, ...setup });
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'Could not start MFA setup' });
+    }
+  });
+
+  app.post('/api/auth/mfa/confirm', requireAuth, (req, res) => {
+    try {
+      const user = confirmMfaSetup(vault, req.user.uid, req.body?.code);
+      const token = createSessionToken(user, vault.getSigningSecret(), { mfaVerified: true });
+      setSessionCookie(res, token);
+      res.json({ ok: true, user: { ...user, mfaVerified: true } });
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'Invalid MFA verification code' });
+    }
+  });
+
+  app.post('/api/auth/mfa/verify', requireSession, (req, res) => {
+    try {
+      const user = verifyUserMfaLogin(vault, req.user.uid, req.body?.code);
+      const token = createSessionToken(user, vault.getSigningSecret(), { mfaVerified: true });
+      setSessionCookie(res, token);
+      const saved = vault.getState(user.id);
+      res.json({ ok: true, user: { ...user, mfaVerified: true }, hasData: Boolean(saved), state: saved });
+    } catch (err) {
+      res.status(401).json({ error: err.message || 'Invalid authenticator code' });
+    }
+  });
+
+  app.post('/api/auth/mfa/disable', requireAuth, (req, res) => {
+    try {
+      const user = disableUserMfa(vault, req.user.uid, req.body?.code);
+      const token = createSessionToken(user, vault.getSigningSecret(), { mfaVerified: true });
+      setSessionCookie(res, token);
+      res.json({ ok: true, user });
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'Could not disable MFA' });
     }
   });
 
@@ -155,7 +258,7 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // SimpleFIN Bridge
-  app.post('/api/simplefin/connect', requireAuth, async (req, res) => {
+  app.post('/api/simplefin/connect', requireAuth, requireOwner, async (req, res) => {
     try {
       const uid = req.user.uid;
       const { setupToken } = req.body || {};
@@ -182,8 +285,8 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     return Math.max(0, isNaN(mins) ? 15 : mins) * 60 * 1000;
   };
 
-  // Plaid Link
-  app.post('/api/plaid/link-token', requireAuth, async (req, res) => {
+  // Plaid Link (requires authenticated owner + active TOTP MFA)
+  app.post('/api/plaid/link-token', requireAuth, requireOwner, requireMfaForPlaid, async (req, res) => {
     try {
       const uid = req.user.uid;
       const maxItems = getPlaidMaxItems();
@@ -209,7 +312,7 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     }
   });
 
-  app.post('/api/plaid/exchange', requireAuth, async (req, res) => {
+  app.post('/api/plaid/exchange', requireAuth, requireOwner, requireMfaForPlaid, async (req, res) => {
     try {
       const uid = req.user.uid;
       const { public_token, institution = 'Linked Institution' } = req.body || {};
@@ -243,7 +346,7 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // Unlink a Plaid bank & call Plaid /item/remove to stop monthly billing immediately
-  app.delete('/api/plaid/items/:itemId', requireAuth, async (req, res) => {
+  app.delete('/api/plaid/items/:itemId', requireAuth, requireOwner, async (req, res) => {
     try {
       const uid = req.user.uid;
       const itemId = String(req.params.itemId || '').trim();
@@ -263,7 +366,7 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
   });
 
   // Sync all linked institutions + quotes for active user (with cooldown guard)
-  app.post('/api/sync', requireAuth, async (req, res) => {
+  app.post('/api/sync', requireAuth, requireOwner, async (req, res) => {
     try {
       const uid = req.user.uid;
       const cooldownMs = getSyncCooldownMs();

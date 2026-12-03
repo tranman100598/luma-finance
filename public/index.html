@@ -639,11 +639,14 @@
         };
       }
 
-      let backendInfo = { connected: false, plaidConfigured: false, plaidEnv: 'sandbox', googleClientId: null, linkedPlaidCount: 0 };
+      let backendInfo = { connected: false, plaidConfigured: false, plaidEnv: 'sandbox', plaidRequiresMfa: true, googleClientId: null, linkedPlaidCount: 0 };
       let currentUser = loadLocalSession();
       let authModalTab = 'signin';
       let authGateError = '';
       let showGateGoogleForm = false;
+      let mfaPendingUser = null;
+      let mfaSetupData = null;
+      let pendingPlaidAfterMfa = null;
       let onboardingStep = 1;
       let showServerConfig = false;
       let state = currentUser ? loadState() : createEmptyState();
@@ -751,10 +754,16 @@
               connected: true,
               plaidConfigured: !!info.plaidConfigured,
               plaidEnv: info.plaidEnv || 'sandbox',
+              plaidRequiresMfa: info.plaidRequiresMfa !== false,
               linkedPlaidCount: Number(info.linkedPlaidCount) || 0,
               googleClientId: info.googleClientId || null
             };
-            if (info.user) {
+            if (info.mfaPending && info.pendingUser) {
+              saveLocalSession(null);
+              mfaPendingUser = info.pendingUser;
+              state = createEmptyState();
+            } else if (info.user) {
+              mfaPendingUser = null;
               saveLocalSession(info.user);
               const sr = await apiFetch('/api/state');
               if (sr.ok) {
@@ -763,6 +772,7 @@
               }
             } else {
               // Server session is not signed in — enforce login gate strictly
+              mfaPendingUser = null;
               saveLocalSession(null);
               state = createEmptyState();
             }
@@ -1005,6 +1015,11 @@
       async function launchPlaidLink(mode = 'bank', onDone = null) {
         if (!backendInfo.connected) return showToast('Open your Render Pence URL (or connect your backend URL) to launch Plaid.');
         if (!backendInfo.plaidConfigured) return showToast('Add PLAID_CLIENT_ID & PLAID_SECRET in Render Environment settings first.');
+        if (backendInfo.plaidRequiresMfa && !currentUser?.mfaEnabled) {
+          pendingPlaidAfterMfa = { mode, onDone };
+          showToast('Enable 2-Factor Authentication first before linking a bank.');
+          return openModal('mfaSetup');
+        }
         if (!window.Plaid?.create) return showToast('Plaid Link SDK still loading — try again in a second.');
         try {
           const r = await apiFetch('/api/plaid/link-token', {
@@ -1013,6 +1028,10 @@
             body: JSON.stringify({ mode })
           });
           const d = await r.json();
+          if (r.status === 403 && d.mfaSetupRequired) {
+            pendingPlaidAfterMfa = { mode, onDone };
+            return openModal('mfaSetup');
+          }
           if (!r.ok || !d.link_token) return showToast(d.error || 'Could not start Plaid Link');
           const handler = window.Plaid.create({
             token: d.link_token,
@@ -2522,57 +2541,44 @@
         let h = '';
         if (type === 'auth') {
           if (currentUser) {
+            const roleLbl = (currentUser.role || 'owner') === 'owner' ? 'Owner' : 'Member';
+            const mfaOn = Boolean(currentUser.mfaEnabled);
             h = `${head('Your Pence Account', currentUser.provider === 'google' ? 'Signed in with Google' : 'Signed in with Email')}<div class="space-y-4">
               <div class="flex items-center gap-3 py-2">
-                <span class="w-11 h-11 rounded-full flex items-center justify-center text-base font-bold shrink-0" style="background: var(--accent); color: #fff;">${esc((currentUser.name || currentUser.email || 'U')[0].toUpperCase())}</span>
+                <span class="w-11 h-11 rounded-full flex items-center justify-center text-base font-bold shrink-0 overflow-hidden" style="background: var(--accent); color: #fff;">${currentUser.picture ? `<img src="${esc(currentUser.picture)}" alt="" referrerpolicy="no-referrer" class="w-11 h-11 object-cover"/>` : esc((currentUser.name || currentUser.email || 'U')[0].toUpperCase())}</span>
                 <div class="min-w-0">
                   <div class="text-sm font-bold truncate">${esc(currentUser.name || 'Pence User')}</div>
-                  <div class="text-xs muted truncate">${esc(currentUser.email)}</div>
+                  <div class="text-xs muted truncate">${esc(currentUser.email)} · ${roleLbl}</div>
                 </div>
               </div>
-              <div class="text-xs muted py-2 border-y" style="border-color: var(--line);">
-                ${backendInfo.connected ? 'Synced to your private encrypted Pence server vault.' : 'Saved privately to this account in your browser. Host Pence on Render for cross-device encrypted cloud sync.'}
+              <div class="p-3.5 rounded-xl border space-y-2.5" style="background: var(--bg); border-color: var(--line);">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-semibold">Two-Factor Authentication (MFA)</div>
+                    <div class="text-xs muted">${mfaOn ? 'Active via Authenticator App (TOTP)' : 'Required before linking banks via Plaid'}</div>
+                  </div>
+                  <span class="text-xs font-bold" style="color: ${mfaOn ? 'var(--pos)' : 'var(--warn)'};">${mfaOn ? 'Enabled' : 'Off'}</span>
+                </div>
+                ${mfaOn ? `
+                  <form id="fDisableMfa" class="flex gap-2">
+                    <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="6-digit code to disable" class="field py-1.5 text-xs num flex-1"/>
+                    <button type="submit" class="btn-ghost py-1.5 px-3 text-xs">Disable</button>
+                  </form>
+                ` : `<button type="button" id="btnStartMfa" class="btn-primary w-full py-2 text-xs">Set Up 2-Factor Authentication</button>`}
+              </div>
+              <div class="text-xs muted py-2 border-y flex items-center justify-between gap-2" style="border-color: var(--line);">
+                <span>${backendInfo.connected ? 'Encrypted Pence server vault active.' : 'Saved locally in browser.'}</span>
+                <a href="./security.html" target="_blank" rel="noopener" class="underline font-medium shrink-0" style="color: var(--accent);">Security Policy</a>
               </div>
               <button type="button" id="btnSignOut" class="btn-ghost w-full py-2.5 text-xs" style="color: var(--neg);">Sign Out</button>
             </div>`;
-          } else {
-            const isReg = authModalTab === 'signup';
-            const gSvg = '<svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>';
-            h = `${head(isReg ? 'Create your account' : 'Sign in to Pence', 'Keep your finances, pay stubs & subscriptions saved to your account')}<div class="space-y-4">
-              <!-- Google Sign-In -->
-              <div id="googleBtnSlot">
-                <button type="button" id="btnGoogleAuth" class="btn-ghost w-full py-2.5 text-xs flex items-center justify-center gap-2.5" style="background: var(--surface);">
-                  ${gSvg}
-                  <span>Continue with Google</span>
-                </button>
-              </div>
-              <form id="fGoogleLocal" class="hidden space-y-2.5 p-3 rounded-xl border" style="background: var(--bg); border-color: var(--line);">
-                <div class="text-xs font-semibold">Enter your Google account email</div>
-                <input name="email" type="email" required placeholder="you@gmail.com" class="field py-2 text-xs"/>
-                <input name="name" type="text" placeholder="Your name (optional)" class="field py-2 text-xs"/>
-                <button type="submit" class="btn-primary w-full py-2 text-xs">Continue with Google Account</button>
-              </form>
-
-              <div class="flex items-center gap-3 text-xs muted">
-                <span class="flex-1 border-t" style="border-color: var(--line);"></span>
-                <span>or with email</span>
-                <span class="flex-1 border-t" style="border-color: var(--line);"></span>
-              </div>
-
-              <!-- Email + Password Form -->
-              <form id="fEmailAuth" class="space-y-3">
-                ${isReg ? '<input name="name" type="text" required placeholder="Full name" class="field"/>' : ''}
-                <input name="email" type="email" required placeholder="Email address" class="field"/>
-                <input name="password" type="password" minlength="6" required placeholder="Password (min 6 chars)" class="field"/>
-                <button type="submit" class="btn-primary w-full py-2.5">${isReg ? 'Create Account' : 'Sign In with Email'}</button>
-              </form>
-
-              <div class="text-center text-xs muted pt-1">
-                ${isReg ? 'Already have an account?' : 'New to Pence?'}
-                <button type="button" id="btnToggleAuthTab" class="font-semibold ml-1 cursor-pointer" style="color: var(--accent);">${isReg ? 'Sign in' : 'Create one'}</button>
-              </div>
-            </div>`;
           }
+        } else if (type === 'mfaSetup') {
+          h = `${head('Set Up Two-Factor Authentication', 'Works with Apple Passwords, Google Authenticator, 1Password, or Authy')}<div class="space-y-4">
+            <div id="mfaSetupBody" class="space-y-3">
+              <p class="text-xs muted">Generating your encrypted authenticator setup key...</p>
+            </div>
+          </div>`;
         } else if (type === 'quickAdd') {
           h = `${head('Add to Pence')}<div class="divide-y" style="border-color: var(--line);">${[
             ['addCard', 'Credit Card & Coupon Book', 'Amex Plat, Gold, Sapphire, Venture X & more'],
@@ -2840,6 +2846,8 @@
           if (backendInfo.connected) { await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); }
           try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch {}
           const mode = state.uiMode || loadSavedMode();
+          mfaPendingUser = null;
+          pendingPlaidAfterMfa = null;
           saveLocalSession(null);
           state = { ...createEmptyState(), uiMode: mode };
           activeTab = 'home';
@@ -2849,6 +2857,111 @@
           showGateGoogleForm = false;
           closeModal(); render(); showToast('Signed out');
         };
+
+        const bStartMfa = document.getElementById('btnStartMfa');
+        if (bStartMfa) bStartMfa.onclick = () => { pendingPlaidAfterMfa = null; openModal('mfaSetup'); };
+
+        const fDisMfa = document.getElementById('fDisableMfa');
+        if (fDisMfa) fDisMfa.onsubmit = async (e) => {
+          e.preventDefault();
+          const code = String(new FormData(fDisMfa).get('code') || '').trim();
+          if (!backendInfo.connected) return showToast('Connect to your Pence server to change 2FA settings.');
+          try {
+            const r = await apiFetch('/api/auth/mfa/disable', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ code })
+            });
+            const d = await r.json();
+            if (!r.ok) return showToast(d.error || 'Invalid 6-digit code');
+            saveLocalSession({ ...currentUser, ...(d.user || {}), mfaEnabled: false });
+            openModal('auth');
+            showToast('Two-Factor Authentication disabled');
+          } catch {
+            showToast('Could not reach Pence server');
+          }
+        };
+
+        const mfaBody = document.getElementById('mfaSetupBody');
+        if (mfaBody) {
+          if (!backendInfo.connected) {
+            mfaBody.innerHTML = `
+              <div class="p-3.5 rounded-xl border text-xs space-y-2" style="background: var(--bg); border-color: var(--line);">
+                <p class="font-semibold">Live Pence Server Required</p>
+                <p class="muted">Server-verified TOTP 2FA (required before Plaid Link) is managed by your encrypted Pence backend on Render. Open your Render Pence URL or set your Server URL under Connect Banks.</p>
+              </div>
+              <button type="button" data-open-modal="connect" class="btn-primary w-full py-2.5 text-xs">Open Bank &amp; Server Settings</button>`;
+            const bOpen = mfaBody.querySelector('[data-open-modal]');
+            if (bOpen) bOpen.onclick = () => openModal(bOpen.dataset.openModal);
+          } else {
+            (async () => {
+              try {
+                const r = await apiFetch('/api/auth/mfa/setup', { method: 'POST' });
+                const d = await r.json();
+                if (!r.ok || !d.secret) {
+                  mfaBody.innerHTML = `<p class="text-xs" style="color: var(--neg);">${esc(d.error || 'Could not initialize 2FA setup.')}</p>`;
+                  return;
+                }
+                mfaSetupData = d;
+                const grouped = String(d.secret).replace(/(.{4})/g, '$1 ').trim();
+                mfaBody.innerHTML = `
+                  <div class="p-3.5 rounded-xl border space-y-2.5" style="background: var(--bg); border-color: var(--line);">
+                    <div class="text-xs font-semibold">1. Add this key to your Authenticator App</div>
+                    <p class="text-xs muted">Open Apple Passwords, Google Authenticator, 1Password, or Authy and add a new time-based (TOTP) setup key. Your key never leaves your browser or encrypted server.</p>
+                    <div class="p-2.5 rounded-lg border font-mono text-xs text-center tracking-wider select-all break-all" style="background: var(--surface); border-color: var(--line);">${esc(grouped)}</div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button type="button" id="btnCopyMfaKey" class="btn-ghost py-2 text-xs">Copy Setup Key</button>
+                      <a href="${esc(d.otpauthUri)}" class="btn-ghost py-2 text-xs text-center">Open Authenticator App</a>
+                    </div>
+                  </div>
+                  <form id="fMfaConfirm" class="space-y-3">
+                    <div>
+                      <label class="block text-xs font-semibold mb-1">2. Enter the 6-digit code to activate</label>
+                      <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" class="field num text-center tracking-widest text-base font-bold"/>
+                    </div>
+                    <div id="mfaSetupErr" class="hidden text-xs font-medium" style="color: var(--neg);"></div>
+                    <button type="submit" class="btn-primary w-full py-2.5 text-sm">Verify &amp; Enable 2FA</button>
+                  </form>`;
+                const bCopy = document.getElementById('btnCopyMfaKey');
+                if (bCopy) bCopy.onclick = async () => {
+                  try { await navigator.clipboard.writeText(d.secret); showToast('Setup key copied'); }
+                  catch { showToast('Select and copy the setup key above'); }
+                };
+                const fConf = document.getElementById('fMfaConfirm');
+                if (fConf) fConf.onsubmit = async (ev) => {
+                  ev.preventDefault();
+                  const errEl = document.getElementById('mfaSetupErr');
+                  const code = String(new FormData(fConf).get('code') || '').replace(/\s+/g, '');
+                  try {
+                    const cr = await apiFetch('/api/auth/mfa/confirm', {
+                      method: 'POST', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ code })
+                    });
+                    const cd = await cr.json();
+                    if (!cr.ok) {
+                      if (errEl) { errEl.textContent = cd.error || 'Invalid 6-digit code — try the latest code from your app.'; errEl.classList.remove('hidden'); }
+                      return;
+                    }
+                    mfaSetupData = null;
+                    saveLocalSession({ ...currentUser, ...(cd.user || {}), mfaEnabled: true, mfaVerified: true });
+                    closeModal();
+                    showToast('Two-Factor Authentication enabled!');
+                    if (pendingPlaidAfterMfa) {
+                      const next = pendingPlaidAfterMfa;
+                      pendingPlaidAfterMfa = null;
+                      launchPlaidLink(next.mode, next.onDone);
+                    } else {
+                      render();
+                    }
+                  } catch {
+                    if (errEl) { errEl.textContent = 'Could not reach Pence server.'; errEl.classList.remove('hidden'); }
+                  }
+                };
+              } catch {
+                mfaBody.innerHTML = `<p class="text-xs" style="color: var(--neg);">Unable to reach Pence server to generate 2FA setup key.</p>`;
+              }
+            })();
+          }
+        }
 
         const bG = document.getElementById('btnGoogleAuth');
         if (bG) {
@@ -3363,6 +3476,80 @@
         const isDark = (state.uiMode || loadSavedMode()) === 'dark';
         const gSvg = '<svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.3 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.3C.5 8.2 0 10 0 12s.5 3.8 1.3 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>';
 
+        if (mfaPendingUser) {
+          gate.innerHTML = `
+            <header class="w-full px-5 sm:px-8 py-4 flex items-center justify-between border-b" style="border-color: var(--line); background: var(--bg);">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent);"></span>
+                <span class="display-font text-lg font-bold tracking-tight">Pence</span>
+              </div>
+              <button type="button" id="btnGateMode" class="btn-ghost py-1.5 px-3 text-xs">${isDark ? '☀ Light' : '☾ Dark'}</button>
+            </header>
+
+            <div class="flex-1 flex items-center justify-center px-4 py-10">
+              <div class="w-full max-w-[400px] space-y-5 view-fade">
+                <div class="text-center space-y-1.5">
+                  <div class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center mb-3" style="background: var(--accent); color: #fff;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  </div>
+                  <h1 class="display-font text-2xl font-bold tracking-tight">Two-Factor Verification</h1>
+                  <p class="text-sm muted">Enter the 6-digit code from your authenticator app for <strong>${esc(mfaPendingUser.email)}</strong>.</p>
+                </div>
+
+                <div class="sheet p-6 space-y-4">
+                  ${authGateError ? `<div id="gateAuthError" class="text-xs font-medium px-3 py-2.5 rounded-xl border" style="color: var(--neg); border-color: color-mix(in srgb, var(--neg) 35%, transparent); background: color-mix(in srgb, var(--neg) 8%, transparent);">${esc(authGateError)}</div>` : ''}
+                  <form id="gateMfaForm" class="space-y-3">
+                    <div>
+                      <label class="block text-xs font-medium muted mb-1">6-Digit Authenticator Code</label>
+                      <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus placeholder="000000" class="field num text-center tracking-widest text-lg font-bold"/>
+                    </div>
+                    <button type="submit" class="btn-primary w-full py-2.5 text-sm">Verify &amp; Continue</button>
+                  </form>
+                  <button type="button" id="btnCancelMfa" class="btn-ghost w-full py-2 text-xs">Cancel &amp; Sign Out</button>
+                </div>
+              </div>
+            </div>
+          `;
+          const bm = document.getElementById('btnGateMode');
+          if (bm) bm.onclick = toggleMode;
+          const bc = document.getElementById('btnCancelMfa');
+          if (bc) bc.onclick = async () => {
+            if (backendInfo.connected) await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+            mfaPendingUser = null;
+            authGateError = '';
+            renderAuthGate();
+          };
+          const fm = document.getElementById('gateMfaForm');
+          if (fm) fm.onsubmit = async (e) => {
+            e.preventDefault();
+            const code = String(new FormData(fm).get('code') || '').replace(/\s+/g, '');
+            try {
+              const r = await apiFetch('/api/auth/mfa/verify', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code })
+              });
+              const d = await r.json();
+              if (!r.ok || !d.user) {
+                authGateError = d.error || 'Invalid 6-digit code. Please try again.';
+                renderAuthGate();
+                return;
+              }
+              mfaPendingUser = null;
+              authGateError = '';
+              saveLocalSession(d.user);
+              state = d.hasData && d.state ? hydrateRealState(d.state) : loadState();
+              onboardingStep = 1;
+              saveState();
+              render();
+              showToast(`Verified — welcome back, ${d.user.name}!`);
+            } catch {
+              authGateError = 'Unable to reach Pence server to verify code.';
+              renderAuthGate();
+            }
+          };
+          return;
+        }
+
         gate.innerHTML = `
           <header class="w-full px-5 sm:px-8 py-4 flex items-center justify-between border-b" style="border-color: var(--line); background: var(--bg);">
             <div class="flex items-center gap-2">
@@ -3419,7 +3606,9 @@
 
               <p class="text-center text-xs muted">
                 By signing in, you consent to Pence storing and processing your account &amp; financial data per our
-                <a href="./privacy.html" target="_blank" rel="noopener" class="underline font-medium" style="color: var(--accent);">Privacy &amp; Data Deletion Policy</a>.
+                <a href="./privacy.html" target="_blank" rel="noopener" class="underline font-medium" style="color: var(--accent);">Privacy Policy</a>
+                &amp;
+                <a href="./security.html" target="_blank" rel="noopener" class="underline font-medium" style="color: var(--accent);">Security Policy</a>.
               </p>
             </div>
           </div>
@@ -3448,8 +3637,15 @@
                 body: JSON.stringify({ credential: resp.credential })
               });
               const d = await r.json();
+              if (r.ok && d.mfaRequired && d.user) {
+                authGateError = '';
+                mfaPendingUser = d.user;
+                renderAuthGate();
+                return;
+              }
               if (r.ok && d.user) {
                 authGateError = '';
+                mfaPendingUser = null;
                 saveLocalSession(d.user);
                 state = d.hasData && d.state ? hydrateRealState(d.state) : loadState();
                 onboardingStep = 1;
@@ -3554,7 +3750,14 @@
               });
               const d = await r.json();
               if (!r.ok) { authGateError = d.error || 'Authentication failed'; renderAuthGate(); return; }
+              if (d.mfaRequired && d.user) {
+                authGateError = '';
+                mfaPendingUser = d.user;
+                renderAuthGate();
+                return;
+              }
               authGateError = '';
+              mfaPendingUser = null;
               saveLocalSession(d.user);
               state = d.hasData && d.state ? hydrateRealState(d.state) : createEmptyState();
               if (isReg) { state.onboardingComplete = false; onboardingStep = 1; }

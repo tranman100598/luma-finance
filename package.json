@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test test/server.test.js"
+    "test": "node --test test/server.test.js",
+    "security:check": "npm audit --omit=dev && node -e \"const maj=parseInt(process.versions.node.split('.')[0],10); if(maj<20){console.error('EOL Node version:',process.versions.node);process.exit(1);} console.log('Active LTS Node OK:',process.versions.node);\""
   },
   "engines": {
     "node": ">=20.0.0"
