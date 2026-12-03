@@ -20,7 +20,7 @@ services:
       - key: OWNER_EMAILS
         sync: false
       - key: PLAID_ENV
-        value: sandbox
+        sync: false
       - key: PLAID_REQUIRE_MFA
         value: "false"
       - key: PLAID_MAX_ITEMS
