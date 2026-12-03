@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Information Security &amp; Access Control Policy — Pence</title>
+  <style>
+    :root { --bg: #f6f7f9; --surface: #ffffff; --ink: #111827; --muted: #5b6472; --line: #e5e7eb; --accent: #3b82f6; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0c0d10; --surface: #15181e; --ink: #f3f4f6; --muted: #9ca3af; --line: #232833; --accent: #60a5fa; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 36px 20px 64px; }
+    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; text-decoration: none; color: var(--ink); }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn { font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+    h1 { margin: 0 0 6px; font-size: 25px; letter-spacing: -0.02em; }
+    h2 { margin: 26px 0 8px; font-size: 16px; }
+    p, li, td, th { font-size: 14px; color: var(--muted); }
+    strong, th { color: var(--ink); }
+    ul { padding-left: 18px; margin: 8px 0; }
+    li { margin-bottom: 6px; }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+    th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    code { font-size: 12px; background: rgba(127,127,127,0.12); padding: 1px 5px; border-radius: 5px; color: var(--ink); }
+    @media print {
+      body { background: #fff; color: #000; }
+      .top .actions { display: none; }
+      .card { border: none; padding: 0; }
+      p, li, td, th { color: #222; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <a href="./" class="brand"><span class="dot"></span>Pence</a>
+      <div class="actions">
+        <a href="./privacy.html" class="btn">Privacy Policy</a>
+        <a href="./data-retention.html" class="btn">Data Retention</a>
+        <button type="button" onclick="window.print()" class="btn btn-primary">Print / Save as PDF</button>
+      </div>
+    </div>
+
+    <main class="card">
+      <h1>Information Security &amp; Access Control Policy</h1>
+      <div class="meta">Effective Date: December 2, 2026 · Last Reviewed: December 2, 2026 · Review Cadence: Semi-Annual</div>
+
+      <h2>1. Purpose &amp; Scope</h2>
+      <p>This Information Security Policy (ISP) documents the operational security, access control, MFA, encryption, vulnerability patching SLA, and end-of-life (EOL) software practices enforced for <strong>Pence</strong>, a single-owner read-only personal financial advisor integrating with the Plaid API. Pence has zero employees and zero contractors.</p>
+
+      <h2>2. Access Control Policy &amp; RBAC</h2>
+      <ul>
+        <li><strong>Role-Based Access Control (RBAC):</strong> Authenticated accounts carry explicit <code>owner</code> or <code>member</code> roles. Sensitive bank-linking and sync endpoints (<code>/api/plaid/*</code>, <code>/api/sync</code>) require the <code>owner</code> role.</li>
+        <li><strong>Owner Allowlist:</strong> Production access is restricted via <code>ALLOWED_EMAILS</code> so unauthorized external sign-ups are blocked at registration and login.</li>
+        <li><strong>Per-Request Verification:</strong> Every protected <code>/api/*</code> route independently verifies the HMAC-SHA256 signed <code>HttpOnly; Secure</code> session cookie, expiration, role, and MFA verification claim.</li>
+      </ul>
+
+      <h2>3. Multi-Factor Authentication (MFA)</h2>
+      <ul>
+        <li><strong>Consumer MFA before Plaid Link:</strong> Pence implements RFC 6238 TOTP Authenticator App 2FA (compatible with Apple Passwords, Google Authenticator, and 1Password). Plaid Link routes enforce active, verified consumer MFA before surfacing Plaid Link.</li>
+        <li><strong>Internal Infrastructure MFA:</strong> Render, GitHub, Google Cloud, and Plaid Dashboard accounts require strong MFA (Passkeys / biometrics or TOTP authenticator).</li>
+      </ul>
+
+      <h2>4. Encryption</h2>
+      <ul>
+        <li><strong>In Transit:</strong> HTTPS with TLS 1.2+ across all client, server, Google OAuth, and Plaid API traffic.</li>
+        <li><strong>At Rest:</strong> All Plaid access tokens, TOTP secrets, salted <code>scrypt</code> password hashes, and financial vaults are encrypted at rest with <strong>AES-256-GCM</strong>.</li>
+      </ul>
+
+      <h2>5. Vulnerability Scanning, Patching SLA &amp; EOL Management</h2>
+      <ul>
+        <li><strong>Scanning:</strong> Weekly automated GitHub Dependabot scans (<code>.github/dependabot.yml</code>) for npm and Docker dependencies plus <code>npm run security:check</code> (<code>npm audit --omit=dev</code> + Node LTS check).</li>
+        <li><strong>Patching SLA:</strong> Critical/High within <strong>7 days</strong>, Medium within <strong>30 days</strong>, Low within <strong>90 days</strong>.</li>
+        <li><strong>EOL Monitoring:</strong> Production runs on Node.js 22 Active LTS (<code>node:22-alpine</code>), reviewed quarterly and upgraded at least 90 days before upstream EOL.</li>
+      </ul>
+
+      <h2>6. Periodic Access Review Log</h2>
+      <table>
+        <thead><tr><th>Date</th><th>Systems Audited</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>2026-12-02</td><td>GitHub, Render, Google Cloud, Plaid, <code>ALLOWED_EMAILS</code></td><td>Verified sole-owner access, zero secrets in Git history, AES-256-GCM active, TOTP MFA &amp; RBAC enforced, Dependabot configured.</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </div>
+</body>
+</html>
