@@ -32,7 +32,10 @@ async function plaidPost(endpoint, body, fetchImpl = fetch) {
   });
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error_message || `Plaid API error on ${endpoint} (HTTP ${res.status})`);
+    const err = new Error(data.error_message || `Plaid API error on ${endpoint} (HTTP ${res.status})`);
+    err.plaidErrorCode = data.error_code || '';
+    err.plaidErrorType = data.error_type || '';
+    throw err;
   }
   return data;
 }
@@ -50,7 +53,31 @@ export async function createPlaidLinkToken(userId = 'pence-owner', fetchImpl = f
   const redirectUri = (process.env.PLAID_REDIRECT_URI || '').trim();
   if (redirectUri) payload.redirect_uri = redirectUri;
 
-  return plaidPost('/link/token/create', payload, fetchImpl);
+  try {
+    return await plaidPost('/link/token/create', payload, fetchImpl);
+  } catch (err) {
+    const msg = String(err?.message || '');
+    const code = String(err?.plaidErrorCode || '');
+    const isProductAuthErr =
+      code === 'INVALID_PRODUCT' ||
+      code === 'UNAUTHORIZED_PRODUCT' ||
+      /not authorized|use case|product/i.test(msg);
+
+    // If Plaid only approved the primary product (e.g. Transactions) and not optional_products
+    // (Investments / Liabilities), automatically retry with just the primary product.
+    if (isProductAuthErr && payload.optional_products?.length) {
+      const { optional_products: _drop, ...minimalPayload } = payload;
+      try {
+        return await plaidPost('/link/token/create', minimalPayload, fetchImpl);
+      } catch (retryErr) {
+        if (isBrokerage && /not authorized|use case|product/i.test(String(retryErr?.message || ''))) {
+          throw new Error('Your Plaid Production account does not have the Investments product enabled yet. Enable Investments in Plaid Dashboard → Developers → Products (or Team Settings → Use Cases), or use Connect Bank for checking & credit cards.');
+        }
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
 export async function exchangePlaidPublicToken(publicToken, fetchImpl = fetch) {

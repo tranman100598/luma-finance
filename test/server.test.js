@@ -7,6 +7,7 @@ import { EncryptedVault } from '../server/services/vault.js';
 import { decodeSetupToken, mergeSimpleFINIntoState } from '../server/services/simplefin.js';
 import { parseStatement } from '../server/services/importer.js';
 import { generateTotpCode } from '../server/services/totp.js';
+import { createPlaidLinkToken } from '../server/services/plaid.js';
 import { createApp } from '../server/index.js';
 
 test('EncryptedVault encrypts state and bank secrets at rest', () => {
@@ -421,5 +422,39 @@ test('RBAC restricts bank linking and sync endpoints to owner role while isolati
     delete process.env.PLAID_CLIENT_ID;
     delete process.env.PLAID_SECRET;
     server.close();
+  }
+});
+
+test('createPlaidLinkToken falls back to primary product when optional_products is not enabled in Plaid use case', async () => {
+  process.env.PLAID_CLIENT_ID = 'test-client';
+  process.env.PLAID_SECRET = 'test-secret';
+  const bodies = [];
+  const mockFetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    bodies.push(body);
+    if (body.optional_products?.length) {
+      return {
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error_type: 'INVALID_REQUEST',
+          error_code: 'INVALID_PRODUCT',
+          error_message: 'client is not authorized to access the following products: [investments, liabilities]. Please update your use case in Plaid Dashboard.'
+        })
+      };
+    }
+    return { ok: true, json: async () => ({ link_token: 'link-prod-fallback-ok' }) };
+  };
+
+  try {
+    const res = await createPlaidLinkToken('owner-1', mockFetch, 'bank');
+    assert.equal(res.link_token, 'link-prod-fallback-ok');
+    assert.equal(bodies.length, 2);
+    assert.deepEqual(bodies[0].optional_products, ['investments', 'liabilities']);
+    assert.equal(bodies[1].optional_products, undefined);
+    assert.deepEqual(bodies[1].products, ['transactions']);
+  } finally {
+    delete process.env.PLAID_CLIENT_ID;
+    delete process.env.PLAID_SECRET;
   }
 });
