@@ -28,10 +28,10 @@ Pence is operated as a single-owner personal application with **zero employees a
 ---
 
 ## 3. Multi-Factor Authentication (MFA) Standard
-1. **Consumer MFA (Before Plaid Link):**
-   - Pence implements **RFC 6238 TOTP Authenticator App MFA** (`server/services/totp.js`, compatible with Apple Passwords, Google Authenticator, and 1Password).
-   - When MFA is enabled on an account, sign-in requires both primary authentication (Google OAuth or `scrypt` password) and a valid 6-digit TOTP code before any financial data is returned.
-   - `POST /api/plaid/link-token` and `POST /api/plaid/exchange` enforce `requireMfaForPlaid` so Plaid Link cannot be launched until consumer 2FA is active and verified.
+1. **Consumer MFA (App-Level TOTP & Google OAuth):**
+   - Pence implements **RFC 6238 TOTP Authenticator App MFA** (`server/services/totp.js`, compatible with Apple Passwords, Google Authenticator, and 1Password), available to users in their Account settings.
+   - When a user enables MFA on their account, every subsequent sign-in requires both primary authentication (Google OAuth or `scrypt` password) and a valid 6-digit TOTP code before any financial data is returned.
+   - Strict pre-Plaid MFA enforcement (`requireMfaForPlaid`) is built into `POST /api/plaid/link-token` and `POST /api/plaid/exchange` and can be toggled via `PLAID_REQUIRE_MFA=true`.
 2. **Internal / Administrative MFA:**
    - All critical infrastructure accounts storing or processing consumer data (Render, GitHub, Google Cloud, and Plaid Dashboard) require strong MFA (Passkeys / biometrics or TOTP authenticator).
 

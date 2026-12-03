@@ -78,8 +78,8 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
     return next();
   };
 
-  // Enforce consumer MFA before surfacing Plaid Link (Plaid security requirement)
-  const isMfaRequiredForPlaid = () => String(process.env.PLAID_REQUIRE_MFA || 'true').toLowerCase() !== 'false';
+  // Optional strict MFA gate before Plaid Link (enable by setting PLAID_REQUIRE_MFA=true)
+  const isMfaRequiredForPlaid = () => String(process.env.PLAID_REQUIRE_MFA || 'false').toLowerCase() === 'true';
   const requireMfaForPlaid = (req, res, next) => {
     if (isMfaRequiredForPlaid() && (!req.user?.mfaEnabled || !req.user?.mfaVerified)) {
       return res.status(403).json({

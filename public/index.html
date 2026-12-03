@@ -639,7 +639,7 @@
         };
       }
 
-      let backendInfo = { connected: false, plaidConfigured: false, plaidEnv: 'sandbox', plaidRequiresMfa: true, googleClientId: null, linkedPlaidCount: 0 };
+      let backendInfo = { connected: false, plaidConfigured: false, plaidEnv: 'sandbox', plaidRequiresMfa: false, googleClientId: null, linkedPlaidCount: 0 };
       let currentUser = loadLocalSession();
       let authModalTab = 'signin';
       let authGateError = '';
@@ -754,7 +754,7 @@
               connected: true,
               plaidConfigured: !!info.plaidConfigured,
               plaidEnv: info.plaidEnv || 'sandbox',
-              plaidRequiresMfa: info.plaidRequiresMfa !== false,
+              plaidRequiresMfa: !!info.plaidRequiresMfa,
               linkedPlaidCount: Number(info.linkedPlaidCount) || 0,
               googleClientId: info.googleClientId || null
             };
@@ -2584,9 +2584,9 @@
                 <div class="flex items-center justify-between gap-2">
                   <div>
                     <div class="text-xs font-semibold">Two-Factor Authentication (MFA)</div>
-                    <div class="text-xs muted">${mfaOn ? 'Active via Authenticator App (TOTP)' : 'Required before linking banks via Plaid'}</div>
+                    <div class="text-xs muted">${mfaOn ? 'Active via Authenticator App (TOTP)' : (backendInfo.plaidRequiresMfa ? 'Required before linking banks via Plaid' : 'Optional — protect your account with an Authenticator App')}</div>
                   </div>
-                  <span class="text-xs font-bold" style="color: ${mfaOn ? 'var(--pos)' : 'var(--warn)'};">${mfaOn ? 'Enabled' : 'Off'}</span>
+                  <span class="text-xs font-bold" style="color: ${mfaOn ? 'var(--pos)' : 'var(--muted)'};">${mfaOn ? 'Enabled' : 'Optional'}</span>
                 </div>
                 ${mfaOn ? `
                   <form id="fDisableMfa" class="flex gap-2">

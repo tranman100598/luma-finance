@@ -64,7 +64,7 @@
 
       <h2>3. Multi-Factor Authentication (MFA)</h2>
       <ul>
-        <li><strong>Consumer MFA before Plaid Link:</strong> Pence implements RFC 6238 TOTP Authenticator App 2FA (compatible with Apple Passwords, Google Authenticator, and 1Password). Plaid Link routes enforce active, verified consumer MFA before surfacing Plaid Link.</li>
+        <li><strong>Consumer MFA:</strong> Pence implements RFC 6238 TOTP Authenticator App 2FA (compatible with Apple Passwords, Google Authenticator, and 1Password) available in Account settings, alongside Google OAuth 2FA. Once enabled on an account, sign-in requires a 6-digit TOTP code; strict pre-Plaid gating is also supported via <code>PLAID_REQUIRE_MFA=true</code>.</li>
         <li><strong>Internal Infrastructure MFA:</strong> Render, GitHub, Google Cloud, and Plaid Dashboard accounts require strong MFA (Passkeys / biometrics or TOTP authenticator).</li>
       </ul>
 

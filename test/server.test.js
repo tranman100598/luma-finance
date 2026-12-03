@@ -280,7 +280,15 @@ test('Plaid billing guardrails enforce ALLOWED_EMAILS, PLAID_MAX_ITEMS, /item/re
     assert.equal(owner.status, 201);
     let cookie = owner.headers.get('set-cookie').split(';')[0];
 
-    // 2b. Plaid Link MUST be blocked before consumer TOTP MFA is enabled
+    // 2b. By default (MFA optional), Plaid Link works immediately without forcing TOTP setup
+    const ltOptional = await fetch(`${base}/api/plaid/link-token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ mode: 'brokerage' })
+    });
+    assert.equal(ltOptional.status, 200);
+
+    // 2c. When PLAID_REQUIRE_MFA=true, Plaid Link MUST be blocked before TOTP MFA is enabled
+    process.env.PLAID_REQUIRE_MFA = 'true';
     const ltBeforeMfa = await fetch(`${base}/api/plaid/link-token`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({ mode: 'brokerage' })
@@ -289,7 +297,7 @@ test('Plaid billing guardrails enforce ALLOWED_EMAILS, PLAID_MAX_ITEMS, /item/re
     const ltBeforeMfaBody = await ltBeforeMfa.json();
     assert.equal(ltBeforeMfaBody.mfaSetupRequired, true);
 
-    // 2c. Enroll TOTP MFA & confirm with live RFC 6238 code
+    // 2d. Enroll TOTP MFA & confirm with live RFC 6238 code
     const setupRes = await fetch(`${base}/api/auth/mfa/setup`, { method: 'POST', headers: { Cookie: cookie } });
     assert.equal(setupRes.status, 200);
     const { secret, otpauthUri } = await setupRes.json();
@@ -303,7 +311,7 @@ test('Plaid billing guardrails enforce ALLOWED_EMAILS, PLAID_MAX_ITEMS, /item/re
     assert.equal(confirmRes.status, 200);
     cookie = confirmRes.headers.get('set-cookie').split(';')[0];
 
-    // 2d. Subsequent login must require MFA verification before /api/state or Plaid access
+    // 2e. Subsequent login must require MFA verification before /api/state or Plaid access
     const reLogin = await fetch(`${base}/api/auth/login`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'owner@gmail.com', password: 'password123' })
@@ -322,6 +330,7 @@ test('Plaid billing guardrails enforce ALLOWED_EMAILS, PLAID_MAX_ITEMS, /item/re
     });
     assert.equal(verifyRes.status, 200);
     cookie = verifyRes.headers.get('set-cookie').split(';')[0];
+    delete process.env.PLAID_REQUIRE_MFA;
 
     // 3. Link 1st bank succeeds now that MFA is active & verified
     const lt1 = await fetch(`${base}/api/plaid/link-token`, {

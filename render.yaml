@@ -22,7 +22,7 @@ services:
       - key: PLAID_ENV
         value: sandbox
       - key: PLAID_REQUIRE_MFA
-        value: "true"
+        value: "false"
       - key: PLAID_MAX_ITEMS
         value: "10"
       - key: PLAID_SYNC_COOLDOWN_MINUTES
