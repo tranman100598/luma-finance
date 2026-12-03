@@ -125,25 +125,33 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
   } catch { /* investment-only institution */ }
 
   // Map liabilities APR & minimum payments by account_id
+  // Note: Plaid returns `null` (not `[]`) for empty liability categories (e.g. student: null, mortgage: null)
   const liabByAcc = new Map();
   if (liabilitiesData?.liabilities) {
-    const { credit = [], student = [], mortgage = [] } = liabilitiesData.liabilities;
+    const liab = liabilitiesData.liabilities;
+    const credit = Array.isArray(liab.credit) ? liab.credit : [];
+    const student = Array.isArray(liab.student) ? liab.student : [];
+    const mortgage = Array.isArray(liab.mortgage) ? liab.mortgage : [];
     credit.forEach((c) => {
-      const purchaseApr = c.aprs?.find((a) => a.apr_type === 'purchase_apr')?.apr_percentage || c.aprs?.[0]?.apr_percentage || 20.99;
+      if (!c?.account_id) return;
+      const aprs = Array.isArray(c.aprs) ? c.aprs : [];
+      const purchaseApr = aprs.find((a) => a?.apr_type === 'purchase_apr')?.apr_percentage || aprs[0]?.apr_percentage || 20.99;
       liabByAcc.set(c.account_id, { apr: purchaseApr, minPayment: c.minimum_payment_amount || 35 });
     });
     student.forEach((s) => {
+      if (!s?.account_id) return;
       liabByAcc.set(s.account_id, { apr: s.interest_rate_percentage || 5.5, minPayment: s.minimum_payment_amount || 100 });
     });
     mortgage.forEach((m) => {
+      if (!m?.account_id) return;
       liabByAcc.set(m.account_id, { apr: m.interest_rate?.percentage || 6.2, minPayment: m.last_payment_amount || 1200 });
     });
   }
 
   // Track which investment accounts have detailed holdings so we don't double-count
   const invAccountHasHoldings = new Set();
-  if (holdingsData?.holdings?.length) {
-    const secMap = new Map((holdingsData.securities || []).map((s) => [s.security_id, s]));
+  if (Array.isArray(holdingsData?.holdings) && holdingsData.holdings.length) {
+    const secMap = new Map((Array.isArray(holdingsData.securities) ? holdingsData.securities : []).map((s) => [s.security_id, s]));
     for (const h of holdingsData.holdings) {
       const sec = secMap.get(h.security_id);
       const ticker = (sec?.ticker_symbol || sec?.name || 'SEC').toUpperCase().slice(0, 8);

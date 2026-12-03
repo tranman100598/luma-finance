@@ -7,7 +7,7 @@ import { EncryptedVault } from '../server/services/vault.js';
 import { decodeSetupToken, mergeSimpleFINIntoState } from '../server/services/simplefin.js';
 import { parseStatement } from '../server/services/importer.js';
 import { generateTotpCode } from '../server/services/totp.js';
-import { createPlaidLinkToken } from '../server/services/plaid.js';
+import { createPlaidLinkToken, syncPlaidItemIntoState } from '../server/services/plaid.js';
 import { createApp } from '../server/index.js';
 
 test('EncryptedVault encrypts state and bank secrets at rest', () => {
@@ -453,6 +453,55 @@ test('createPlaidLinkToken falls back to primary product when optional_products 
     assert.deepEqual(bodies[0].optional_products, ['investments', 'liabilities']);
     assert.equal(bodies[1].optional_products, undefined);
     assert.deepEqual(bodies[1].products, ['transactions']);
+  } finally {
+    delete process.env.PLAID_CLIENT_ID;
+    delete process.env.PLAID_SECRET;
+  }
+});
+
+test('syncPlaidItemIntoState handles null liabilities arrays (student/mortgage/aprs: null) from Amex', async () => {
+  process.env.PLAID_CLIENT_ID = 'test-client';
+  process.env.PLAID_SECRET = 'test-secret';
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/accounts/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          accounts: [{ account_id: 'amex-1', name: 'Platinum Card', mask: '1008', type: 'credit', balances: { current: 842.50 } }]
+        })
+      };
+    }
+    if (u.endsWith('/liabilities/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          liabilities: {
+            credit: [{ account_id: 'amex-1', aprs: null, minimum_payment_amount: 45 }],
+            student: null,
+            mortgage: null
+          }
+        })
+      };
+    }
+    if (u.endsWith('/transactions/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          transactions: [{ transaction_id: 't-amex-1', name: 'LULULEMON', amount: 75.00, date: '2026-12-01', pending: false }]
+        })
+      };
+    }
+    return { ok: false, status: 400, json: async () => ({ error_message: 'unsupported' }) };
+  };
+
+  try {
+    const synced = await syncPlaidItemIntoState({}, { itemId: 'item-amex', accessToken: 'access-prod-amex', institution: 'American Express' }, mockFetch);
+    assert.equal(synced.syncedAccounts, 1);
+    assert.equal(synced.syncedTransactions, 1);
+    assert.equal(synced.state.debts[0].balance, 842.5);
+    assert.equal(synced.state.debts[0].minPayment, 45);
+    assert.equal(synced.state.transactions[0].title, 'LULULEMON');
   } finally {
     delete process.env.PLAID_CLIENT_ID;
     delete process.env.PLAID_SECRET;
