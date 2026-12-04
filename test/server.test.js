@@ -527,3 +527,79 @@ test('syncPlaidItemIntoState captures statement balance, due date, pending charg
     delete process.env.PLAID_SECRET;
   }
 });
+
+test('syncPlaidItemIntoState detects subscriptions & bills from Plaid /transactions/recurring/get and tx cadence', async () => {
+  process.env.PLAID_CLIENT_ID = 'test-client';
+  process.env.PLAID_SECRET = 'test-secret';
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/accounts/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          accounts: [{ account_id: 'amex-1', name: 'Platinum Card', mask: '1008', type: 'credit', balances: { current: 500 } }]
+        })
+      };
+    }
+    if (u.endsWith('/transactions/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          transactions: [
+            { transaction_id: 't1', account_id: 'amex-1', name: 'OPENAI *CHATGPT SUBSCR', amount: 20.00, date: '2026-11-05', pending: false },
+            { transaction_id: 't2', account_id: 'amex-1', name: 'OPENAI *CHATGPT SUBSCR', amount: 20.00, date: '2026-12-05', pending: false }
+          ]
+        })
+      };
+    }
+    if (u.endsWith('/transactions/recurring/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          outflow_streams: [
+            {
+              stream_id: 'str-spotify',
+              account_id: 'amex-1',
+              merchant_name: 'Spotify',
+              frequency: 'MONTHLY',
+              is_active: true,
+              last_amount: { amount: 11.99 },
+              last_date: '2026-11-18',
+              predicted_next_date: '2026-12-18'
+            },
+            {
+              stream_id: 'str-geico',
+              account_id: 'amex-1',
+              merchant_name: 'GEICO Auto Insurance',
+              frequency: 'MONTHLY',
+              is_active: true,
+              last_amount: { amount: 148.50 },
+              last_date: '2026-11-10',
+              predicted_next_date: '2026-12-10'
+            }
+          ]
+        })
+      };
+    }
+    return { ok: false, status: 400, json: async () => ({ error_message: 'unsupported' }) };
+  };
+
+  try {
+    const synced = await syncPlaidItemIntoState({}, { itemId: 'item-sub', accessToken: 'access-sub', institution: 'American Express' }, mockFetch);
+    const recs = synced.state.recurring || [];
+    assert.equal(recs.length, 3);
+    const sp = recs.find((r) => r.name === 'Spotify');
+    assert.equal(sp.kind, 'subscription');
+    assert.equal(sp.amount, 11.99);
+    assert.equal(sp.nextDueDate, '2026-12-18');
+    const geico = recs.find((r) => r.name === 'GEICO Auto Insurance');
+    assert.equal(geico.kind, 'bill');
+    assert.equal(geico.category, 'Car Insurance');
+    const gpt = recs.find((r) => /chatgpt/i.test(r.name));
+    assert.equal(Boolean(gpt), true);
+    assert.equal(gpt.amount, 20);
+  } finally {
+    delete process.env.PLAID_CLIENT_ID;
+    delete process.env.PLAID_SECRET;
+  }
+});

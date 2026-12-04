@@ -288,6 +288,121 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
     syncedTxCount++;
   }
 
+  // Recurring bills & subscriptions via Plaid /transactions/recurring/get + local cadence detection
+  next.recurring = Array.isArray(next.recurring) ? next.recurring : [];
+  const accNameById = new Map(accounts.map((a) => [a.account_id, `${instName} ${a.name}${a.mask ? ` ••${a.mask}` : ''}`.trim()]));
+
+  const classifyRecurring = (rawName) => {
+    const t = String(rawName || '').toLowerCase();
+    if (/rent|apartment|apt|property|realty|bilt|lease|avalon|equity res|greystar|camden/.test(t)) return { kind: 'bill', category: 'Rent / Apartment' };
+    if (/geico|progressive|state farm|allstate|liberty mutual|usaa|farmers|nationwide|root ins|lemonade|aaa ins|insurance/.test(t)) return { kind: 'bill', category: 'Car Insurance' };
+    if (/electric|power|water|gas|pg&e|pge|coned|duke energy|sce|ladwp|sewer|trash|utility|utilities/.test(t)) return { kind: 'bill', category: 'Utilities' };
+    if (/verizon|t-mobile|tmobile|at&t|att|mint mobile|visible|comcast|xfinity|spectrum|cox|frontier|starlink|google fiber|internet/.test(t)) return { kind: 'bill', category: 'Phone & Internet' };
+    if (/netflix|spotify|hulu|disney|peacock|paramount|max\.com|hbo|apple tv|youtube|audible|sirius|crunchyroll|espn|tidal/.test(t)) return { kind: 'subscription', category: 'Streaming' };
+    if (/openai|chatgpt|claude|anthropic|cursor|github|adobe|microsoft 365|icloud|apple\.com\/bill|google one|dropbox|notion|1password|dashlane|figma|canva|linkedin/.test(t)) return { kind: 'subscription', category: 'Software & AI' };
+    if (/equinox|planet fitness|la fitness|24 hour|ymca|peloton|classpass|orangetheory|soulcycle|barry|gym|fitness/.test(t)) return { kind: 'subscription', category: 'Gym & Fitness' };
+    if (/amazon prime|walmart\+|walmart plus|costco|uber one|dashpass|doordash|instacart|clearme|oura|nytimes|wsj|washington post|patreon|substack/.test(t)) return { kind: 'subscription', category: 'Membership' };
+    return { kind: 'subscription', category: 'Subscription' };
+  };
+
+  const mapPlaidFreq = (f) => {
+    const s = String(f || '').toUpperCase();
+    if (s === 'WEEKLY') return 'weekly';
+    if (s === 'BIWEEKLY') return 'biweekly';
+    if (s === 'ANNUALLY' || s === 'YEARLY') return 'annual';
+    if (s === 'SEMI_ANNUAL') return 'semiannual';
+    return 'monthly';
+  };
+
+  const isIgnoredTransfer = (title) => /payment\s*thank|autopay|online\s*payment|ach\s*payment|credit\s*crd|electronic\s*payment|transfer|zelle|venmo|atm\s*withdraw/i.test(String(title || ''));
+
+  // 1. Official Plaid Recurring Transactions ML endpoint
+  try {
+    const recData = await plaidPost('/transactions/recurring/get', {
+      access_token: item.accessToken,
+      account_ids: accounts.map((a) => a.account_id).filter(Boolean)
+    }, fetchImpl);
+    const streams = Array.isArray(recData?.outflow_streams) ? recData.outflow_streams : [];
+    for (const st of streams) {
+      if (st.is_active === false) continue;
+      const title = String(st.merchant_name || st.description || '').trim();
+      if (!title || isIgnoredTransfer(title)) continue;
+      const amt = Math.abs(Number(st.last_amount?.amount ?? st.average_amount?.amount) || 0);
+      if (amt <= 0) continue;
+      const extKey = `plaid-stream-${st.stream_id}`;
+      const cls = classifyRecurring(title);
+      const existingR = next.recurring.find((r) => r.externalId === extKey || r.name.toLowerCase() === title.toLowerCase());
+      const patch = {
+        amount: Number(amt.toFixed(2)),
+        frequency: mapPlaidFreq(st.frequency),
+        nextDueDate: st.predicted_next_date || existingR?.nextDueDate || '',
+        lastDate: st.last_date || existingR?.lastDate || '',
+        source: 'Plaid',
+        accountName: accNameById.get(st.account_id) || instName
+      };
+      if (existingR) {
+        Object.assign(existingR, patch);
+      } else {
+        next.recurring.push({
+          id: `rec-${st.stream_id || Math.random().toString(36).slice(2, 9)}`,
+          externalId: extKey,
+          name: title,
+          kind: cls.kind,
+          category: cls.category,
+          status: 'active',
+          ...patch
+        });
+      }
+    }
+  } catch { /* institution or product may not have mature recurring streams yet */ }
+
+  // 2. Local smart subscription detector fallback from synced transactions
+  const txGroups = new Map();
+  for (const tx of next.transactions) {
+    if (tx.type !== 'expense' || !tx.title || isIgnoredTransfer(tx.title)) continue;
+    const norm = tx.title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 3).join(' ');
+    if (norm.length < 3) continue;
+    if (!txGroups.has(norm)) txGroups.set(norm, []);
+    txGroups.get(norm).push(tx);
+  }
+  const knownSubRe = /netflix|spotify|hulu|disney|peacock|paramount|max\.com|hbo|youtube|apple\.com\/bill|icloud|openai|chatgpt|claude|cursor|adobe|microsoft 365|google one|dropbox|notion|1password|amazon prime|walmart\+|walmart plus|uber one|dashpass|instacart|equinox|planet fitness|peloton|nytimes|wsj|audible|sirius|geico|progressive|state farm|allstate|t-mobile|verizon|at&t|xfinity|spectrum|comcast/i;
+  for (const [, list] of txGroups) {
+    const sorted = [...list].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const latest = sorted[sorted.length - 1];
+    const isKnown = knownSubRe.test(latest.title);
+    let looksMonthly = false;
+    if (sorted.length >= 2) {
+      const prev = sorted[sorted.length - 2];
+      const gap = Math.round((new Date(latest.date) - new Date(prev.date)) / 86400000);
+      const amtDiff = Math.abs(latest.amount - prev.amount) / Math.max(1, prev.amount);
+      if (gap >= 24 && gap <= 37 && amtDiff <= 0.20) looksMonthly = true;
+    }
+    if (!isKnown && !looksMonthly) continue;
+    const already = next.recurring.some((r) => r.name.toLowerCase().includes(latest.title.toLowerCase().slice(0, 10)) || latest.title.toLowerCase().includes(r.name.toLowerCase().slice(0, 10)));
+    if (already) continue;
+    const cls = classifyRecurring(latest.title);
+    let predicted = '';
+    if (latest.date && /^\d{4}-\d{2}-\d{2}$/.test(latest.date)) {
+      const dt = new Date(`${latest.date}T12:00:00Z`);
+      dt.setUTCMonth(dt.getUTCMonth() + 1);
+      predicted = dt.toISOString().slice(0, 10);
+    }
+    next.recurring.push({
+      id: `rec-auto-${Math.random().toString(36).slice(2, 9)}`,
+      externalId: `auto-${latest.title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20)}`,
+      name: latest.title,
+      amount: Number((Number(latest.amount) || 0).toFixed(2)),
+      frequency: 'monthly',
+      kind: cls.kind,
+      category: cls.category,
+      nextDueDate: predicted,
+      lastDate: latest.date || '',
+      source: 'Plaid',
+      accountName: accNameById.get(latest.accountId) || latest.note || instName,
+      status: 'active'
+    });
+  }
+
   // Upsert connection record
   const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const accLabels = accounts.map((a) => `${a.name}${a.mask ? ` (••${a.mask})` : ''}`);
