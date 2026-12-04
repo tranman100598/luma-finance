@@ -261,84 +261,107 @@
           id: 'amex-plat', name: 'Amex Platinum', issuer: 'American Express', annualFee: 895,
           keywords: ['platinum', 'amex plat'],
           benefits: [
-            { name: 'Lululemon Credit', amount: 75, cadence: 'quarterly', merchants: ['lululemon'], note: '$75 per calendar quarter ($300/yr)' },
-            { name: 'Resy Dining Credit', amount: 100, cadence: 'quarterly', merchants: ['resy'], note: '$100/quarter at US Resy restaurants ($400/yr)' },
-            { name: 'Prepaid Hotel Credit (FHR / THC)', amount: 300, cadence: 'semiannual', merchants: ['amex fine hotels', 'amex travel', 'fhr', 'hotel collection'], note: '$300 Jan–Jun + $300 Jul–Dec ($600/yr)' },
-            { name: 'Digital Entertainment Credit', amount: 25, cadence: 'monthly', merchants: ['disney', 'hulu', 'espn', 'nytimes', 'new york times', 'peacock', 'wsj', 'wall street journal', 'youtube', 'paramount'], note: '$25/month ($300/yr)' },
-            { name: 'Uber Cash Credit', amount: 15, cadence: 'monthly', merchants: ['uber', 'uber eats'], note: '$15/month (+$20 bonus in Dec)' },
-            { name: 'Saks Fifth Avenue Credit', amount: 50, cadence: 'semiannual', merchants: ['saks'], note: '$50 Jan–Jun + $50 Jul–Dec ($100/yr)' },
-            { name: 'Airline Fee Credit', amount: 200, cadence: 'annual', merchants: ['united', 'delta', 'american air', 'southwest', 'alaska air', 'jetblue'], note: '$200/calendar year incidentals' },
-            { name: 'CLEAR+ Membership Credit', amount: 209, cadence: 'annual', merchants: ['clearme', 'clear plus', 'clear'], note: '$209/year' },
-            { name: 'Oura Ring Credit', amount: 200, cadence: 'annual', merchants: ['oura'], note: '$200/year at ouraring.com' },
-            { name: 'Uber One Membership Credit', amount: 120, cadence: 'annual', merchants: ['uber one'], note: '$120/year' },
-            { name: 'Equinox Credit', amount: 300, cadence: 'annual', merchants: ['equinox'], note: '$300/year' },
-            { name: 'Walmart+ Membership Credit', amount: 12.95, cadence: 'monthly', merchants: ['walmart+', 'walmart plus'], note: '$12.95/month' }
+            { name: 'Lululemon Credit', amount: 75, cadence: 'quarterly', merchants: ['lululemon'], creditKeywords: ['lululemon'], note: '$75 per calendar quarter ($300/yr)' },
+            { name: 'Resy Dining Credit', amount: 100, cadence: 'quarterly', merchants: ['resy'], creditKeywords: ['resy', 'amex resy'], note: '$100/quarter at US Resy restaurants ($400/yr)' },
+            { name: 'Prepaid Hotel Credit (FHR / THC)', amount: 300, cadence: 'semiannual', merchants: ['amex fine hotels', 'amex travel', 'fhr', 'hotel collection'], creditKeywords: ['hotel credit', 'fine hotels', 'amex hotel'], note: '$300 Jan–Jun + $300 Jul–Dec ($600/yr)' },
+            { name: 'Digital Entertainment Credit', amount: 25, cadence: 'monthly', merchants: ['disney', 'hulu', 'espn', 'nytimes', 'new york times', 'peacock', 'wsj', 'wall street journal', 'youtube', 'paramount'], creditKeywords: ['digital entertainment', 'platinum digital'], note: '$25/month ($300/yr)' },
+            { name: 'Uber Cash Credit', amount: 15, cadence: 'monthly', merchants: ['uber', 'uber eats'], creditKeywords: ['uber cash', 'uber credit'], note: '$15/month (+$20 bonus in Dec)' },
+            { name: 'Saks Fifth Avenue Credit', amount: 50, cadence: 'semiannual', merchants: ['saks'], creditKeywords: ['saks'], note: '$50 Jan–Jun + $50 Jul–Dec ($100/yr)' },
+            { name: 'Airline Fee Credit', amount: 200, cadence: 'annual', merchants: ['united', 'delta', 'american air', 'southwest', 'alaska air', 'jetblue'], creditKeywords: ['airline fee', 'airline credit', 'airline reimbursement'], note: '$200/calendar year incidentals' },
+            { name: 'CLEAR+ Membership Credit', amount: 209, cadence: 'annual', merchants: ['clearme', 'clear plus', 'clear'], creditKeywords: ['clear', 'clearme'], note: '$209/year' },
+            { name: 'Oura Ring Credit', amount: 200, cadence: 'annual', merchants: ['oura'], creditKeywords: ['oura'], note: '$200/year at ouraring.com' },
+            { name: 'Uber One Membership Credit', amount: 120, cadence: 'annual', merchants: ['uber one'], creditKeywords: ['uber one'], note: '$120/year' },
+            { name: 'Equinox Credit', amount: 300, cadence: 'annual', merchants: ['equinox'], creditKeywords: ['equinox'], note: '$300/year' },
+            { name: 'Walmart+ Membership Credit', amount: 12.95, cadence: 'monthly', merchants: ['walmart+', 'walmart plus'], creditKeywords: ['walmart+', 'walmart plus', 'walmart credit'], note: '$12.95/month' }
           ]
         },
         {
           id: 'amex-gold', name: 'Amex Gold', issuer: 'American Express', annualFee: 325,
           keywords: ['amex gold', 'gold card'],
           benefits: [
-            { name: 'Dining Credit', amount: 10, cadence: 'monthly', merchants: ['grubhub', 'cheesecake factory', 'goldbelly', 'wine.com', 'five guys'], note: '$10/month ($120/yr)' },
-            { name: 'Uber Cash Credit', amount: 10, cadence: 'monthly', merchants: ['uber', 'uber eats'], note: '$10/month ($120/yr)' },
-            { name: 'Resy Credit', amount: 50, cadence: 'semiannual', merchants: ['resy'], note: '$50 Jan–Jun + $50 Jul–Dec ($100/yr)' },
-            { name: "Dunkin' Credit", amount: 7, cadence: 'monthly', merchants: ['dunkin'], note: '$7/month ($84/yr)' }
+            { name: 'Dining Credit', amount: 10, cadence: 'monthly', merchants: ['grubhub', 'cheesecake factory', 'goldbelly', 'wine.com', 'five guys'], creditKeywords: ['dining credit', 'amex dining'], note: '$10/month ($120/yr)' },
+            { name: 'Uber Cash Credit', amount: 10, cadence: 'monthly', merchants: ['uber', 'uber eats'], creditKeywords: ['uber credit', 'uber cash'], note: '$10/month ($120/yr)' },
+            { name: 'Resy Credit', amount: 50, cadence: 'semiannual', merchants: ['resy'], creditKeywords: ['resy'], note: '$50 Jan–Jun + $50 Jul–Dec ($100/yr)' },
+            { name: "Dunkin' Credit", amount: 7, cadence: 'monthly', merchants: ['dunkin'], creditKeywords: ['dunkin'], note: '$7/month ($84/yr)' }
+          ]
+        },
+        {
+          id: 'citi-strata', name: 'Citi Strata Premier', issuer: 'Citi', annualFee: 95,
+          keywords: ['strata premier', 'citi premier', 'citi strata'],
+          benefits: [
+            { name: 'Annual Hotel Savings Credit', amount: 100, cadence: 'annual', merchants: ['citi travel', 'cititravel'], creditKeywords: ['citi travel', 'hotel credit'], note: '$100 off a single $500+ hotel stay/year via Citi Travel' }
+          ]
+        },
+        {
+          id: 'citi-aa-exec', name: 'Citi AAdvantage Executive', issuer: 'Citi', annualFee: 595,
+          keywords: ['aadvantage executive', 'citi executive'],
+          benefits: [
+            { name: 'Grubhub Credit', amount: 10, cadence: 'monthly', merchants: ['grubhub'], creditKeywords: ['grubhub'], note: '$10/month ($120/yr)' },
+            { name: 'Avis / Budget Car Rental Credit', amount: 120, cadence: 'annual', merchants: ['avis', 'budget rent'], creditKeywords: ['avis', 'budget'], note: 'Up to $120/calendar year' },
+            { name: 'Lyft Credit (3 rides/mo)', amount: 10, cadence: 'monthly', merchants: ['lyft'], creditKeywords: ['lyft'], note: '$10/month after 3 rides ($120/yr)' }
+          ]
+        },
+        {
+          id: 'citi-custom', name: 'Citi Custom Cash', issuer: 'Citi', annualFee: 0,
+          keywords: ['custom cash'],
+          benefits: [
+            { name: '5% Top Category Cap ($25 max back)', amount: 25, cadence: 'monthly', merchants: [], creditKeywords: [], note: '5% back on first $500/billing cycle in top eligible category' }
           ]
         },
         {
           id: 'chase-csr', name: 'Chase Sapphire Reserve', issuer: 'Chase', annualFee: 550,
           keywords: ['sapphire reserve', 'csr'],
           benefits: [
-            { name: 'Annual Travel Credit', amount: 300, cadence: 'annual', merchants: ['uber', 'lyft', 'delta', 'united', 'airbnb', 'marriott', 'hilton', 'airline', 'hotel', 'parking', 'transit'], note: '$300/year any travel purchase' },
-            { name: 'DoorDash Restaurant Credit', amount: 5, cadence: 'monthly', merchants: ['doordash'], note: '$5/month DashPass promo' },
-            { name: 'DoorDash Non-Restaurant Credit', amount: 20, cadence: 'monthly', merchants: ['doordash'], note: 'Two $10 credits/month' },
-            { name: 'Lyft Pink All Access', amount: 199, cadence: 'annual', merchants: ['lyft'], note: 'Complimentary membership' }
+            { name: 'Annual Travel Credit', amount: 300, cadence: 'annual', merchants: ['uber', 'lyft', 'delta', 'united', 'airbnb', 'marriott', 'hilton', 'airline', 'hotel', 'parking', 'transit'], creditKeywords: ['travel credit'], note: '$300/year any travel purchase' },
+            { name: 'DoorDash Restaurant Credit', amount: 5, cadence: 'monthly', merchants: ['doordash'], creditKeywords: ['doordash'], note: '$5/month DashPass promo' },
+            { name: 'DoorDash Non-Restaurant Credit', amount: 20, cadence: 'monthly', merchants: ['doordash'], creditKeywords: ['doordash'], note: 'Two $10 credits/month' },
+            { name: 'Lyft Pink All Access', amount: 199, cadence: 'annual', merchants: ['lyft'], creditKeywords: ['lyft pink'], note: 'Complimentary membership' }
           ]
         },
         {
           id: 'chase-csp', name: 'Chase Sapphire Preferred', issuer: 'Chase', annualFee: 95,
           keywords: ['sapphire preferred', 'csp'],
           benefits: [
-            { name: 'Chase Travel Hotel Credit', amount: 50, cadence: 'annual', merchants: ['chase travel', 'hotel'], note: '$50/year via Chase Travel' },
-            { name: 'DoorDash Non-Restaurant Credit', amount: 10, cadence: 'monthly', merchants: ['doordash'], note: '$10/month grocery/convenience' }
+            { name: 'Chase Travel Hotel Credit', amount: 50, cadence: 'annual', merchants: ['chase travel', 'hotel'], creditKeywords: ['hotel credit', 'chase travel'], note: '$50/year via Chase Travel' },
+            { name: 'DoorDash Non-Restaurant Credit', amount: 10, cadence: 'monthly', merchants: ['doordash'], creditKeywords: ['doordash'], note: '$10/month grocery/convenience' }
           ]
         },
         {
           id: 'cap1-vx', name: 'Capital One Venture X', issuer: 'Capital One', annualFee: 395,
           keywords: ['venture x'],
           benefits: [
-            { name: 'Capital One Travel Credit', amount: 300, cadence: 'annual', merchants: ['capital one travel'], note: '$300/year portal credit' },
-            { name: 'Anniversary 10k Miles Credit', amount: 100, cadence: 'annual', merchants: [], note: '10,000 bonus miles (~$100+ value)' }
+            { name: 'Capital One Travel Credit', amount: 300, cadence: 'annual', merchants: ['capital one travel'], creditKeywords: ['travel credit', 'capital one travel'], note: '$300/year portal credit' },
+            { name: 'Anniversary 10k Miles Credit', amount: 100, cadence: 'annual', merchants: [], creditKeywords: [], note: '10,000 bonus miles (~$100+ value)' }
           ]
         },
         {
           id: 'amex-bcp', name: 'Amex Blue Cash Preferred', issuer: 'American Express', annualFee: 95,
           keywords: ['blue cash preferred', 'bcp'],
           benefits: [
-            { name: 'Disney Bundle Credit', amount: 7, cadence: 'monthly', merchants: ['disney', 'hulu', 'espn'], note: '$7/month ($84/yr)' }
+            { name: 'Disney Bundle Credit', amount: 7, cadence: 'monthly', merchants: ['disney', 'hulu', 'espn'], creditKeywords: ['disney', 'bundle credit'], note: '$7/month ($84/yr)' }
           ]
         },
         {
           id: 'hilton-aspire', name: 'Hilton Honors Aspire', issuer: 'American Express', annualFee: 550,
           keywords: ['hilton aspire', 'aspire'],
           benefits: [
-            { name: 'Hilton Resort Credit', amount: 200, cadence: 'semiannual', merchants: ['hilton', 'waldorf', 'conrad'], note: '$200 Jan–Jun + $200 Jul–Dec' },
-            { name: 'Flight Credit', amount: 50, cadence: 'quarterly', merchants: ['delta', 'united', 'american air', 'southwest', 'alaska', 'jetblue'], note: '$50/quarter ($200/yr)' },
-            { name: 'CLEAR+ Credit', amount: 209, cadence: 'annual', merchants: ['clear'], note: '$209/year' }
+            { name: 'Hilton Resort Credit', amount: 200, cadence: 'semiannual', merchants: ['hilton', 'waldorf', 'conrad'], creditKeywords: ['hilton resort', 'resort credit'], note: '$200 Jan–Jun + $200 Jul–Dec' },
+            { name: 'Flight Credit', amount: 50, cadence: 'quarterly', merchants: ['delta', 'united', 'american air', 'southwest', 'alaska', 'jetblue'], creditKeywords: ['flight credit', 'airline credit'], note: '$50/quarter ($200/yr)' },
+            { name: 'CLEAR+ Credit', amount: 209, cadence: 'annual', merchants: ['clear'], creditKeywords: ['clear'], note: '$209/year' }
           ]
         },
         {
           id: 'marriott-brilliant', name: 'Marriott Bonvoy Brilliant', issuer: 'American Express', annualFee: 650,
           keywords: ['bonvoy brilliant', 'brilliant'],
           benefits: [
-            { name: 'Monthly Dining Credit', amount: 25, cadence: 'monthly', merchants: ['restaurant', 'dining', 'cafe', 'doordash', 'uber eats', 'chipotle', 'starbucks'], note: '$25/month worldwide dining ($300/yr)' }
+            { name: 'Monthly Dining Credit', amount: 25, cadence: 'monthly', merchants: ['restaurant', 'dining', 'cafe', 'doordash', 'uber eats', 'chipotle', 'starbucks'], creditKeywords: ['dining credit'], note: '$25/month worldwide dining ($300/yr)' }
           ]
         },
         {
           id: 'bilt', name: 'Bilt Mastercard', issuer: 'Bilt / Wells Fargo', annualFee: 0,
           keywords: ['bilt'],
           benefits: [
-            { name: 'Rent Day 5-Tx Requirement', amount: 5, cadence: 'monthly', merchants: [], note: 'Make 5 purchases/statement cycle to earn rent points' }
+            { name: 'Rent Day 5-Tx Requirement', amount: 5, cadence: 'monthly', merchants: [], creditKeywords: [], note: 'Make 5 purchases/statement cycle to earn rent points' }
           ]
         }
       ];
@@ -490,6 +513,7 @@
           c.benefits = keep;
         });
 
+        autoDetectCardsFromData(merged);
         if (typeof raw.onboardingComplete !== 'boolean') {
           merged.onboardingComplete = merged.debts.length > 0 || merged.cards.length > 0 || merged.coupons.length > 0 || merged.connections.length > 0;
         }
@@ -642,26 +666,48 @@
       function evaluateBenefit(card, ben) {
         const win = getBenefitWindow(ben.cadence || 'monthly');
         const maxAmt = Math.max(0, Number(ben.amount) || 0);
-        const keywords = (ben.merchants || []).map((k) => String(k).toLowerCase().trim()).filter(Boolean);
-        let autoUsed = 0;
-        if (keywords.length && Array.isArray(state.transactions)) {
+        const tplCard = CARD_TEMPLATES.find((t) => t.id === card.templateId || t.name.toLowerCase() === (card.name || '').toLowerCase());
+        const tplBen = tplCard?.benefits?.find((tb) => tb.name.toLowerCase() === (ben.name || '').toLowerCase());
+        const expenseKw = (ben.merchants || tplBen?.merchants || []).map((k) => String(k).toLowerCase().trim()).filter(Boolean);
+        const creditKw = (ben.creditKeywords || tplBen?.creditKeywords || expenseKw).map((k) => String(k).toLowerCase().trim()).filter(Boolean);
+
+        let creditSum = 0;
+        let expenseSum = 0;
+        const creditTxs = [];
+        const expenseTxs = [];
+
+        if (Array.isArray(state.transactions)) {
           for (const tx of state.transactions) {
-            if (tx.type !== 'expense') continue;
             if (!tx.date || tx.date < win.startIso || tx.date > win.endIso) continue;
             const hay = `${tx.title || ''} ${tx.note || ''}`.toLowerCase();
-            if (keywords.some((kw) => hay.includes(kw))) {
-              autoUsed += Math.abs(Number(tx.amount) || 0);
+            const isPayment = /payment\s*thank|autopay|online\s*payment|ach\s*payment|electronic\s*payment/i.test(hay);
+            if (tx.type === 'income' && !isPayment && creditKw.length) {
+              // Confirmed statement credit posted by issuer (e.g. AMEX RESY CREDIT, LULULEMON CREDIT)
+              if (creditKw.some((kw) => hay.includes(kw))) {
+                creditSum += Math.abs(Number(tx.amount) || 0);
+                creditTxs.push({ title: tx.title, amount: Math.abs(Number(tx.amount) || 0), date: tx.date, kind: 'credit' });
+              }
+            } else if (tx.type === 'expense' && expenseKw.length) {
+              if (expenseKw.some((kw) => hay.includes(kw))) {
+                expenseSum += Math.abs(Number(tx.amount) || 0);
+                expenseTxs.push({ title: tx.title, amount: Math.abs(Number(tx.amount) || 0), date: tx.date, kind: 'purchase' });
+              }
             }
           }
         }
-        autoUsed = Math.min(maxAmt, Math.round(autoUsed * 100) / 100);
+
+        // Prefer confirmed issuer statement credits if greater, otherwise qualifying purchases (never double-count!)
+        const useCredits = creditSum >= expenseSum && creditSum > 0;
+        const rawAuto = useCredits ? creditSum : expenseSum;
+        const matchedTxs = (useCredits ? creditTxs : expenseTxs).slice(0, 3);
+        const autoUsed = Math.min(maxAmt, Math.round(rawAuto * 100) / 100);
         const manualVal = ben.manualUsed && ben.manualUsed[win.periodKey] != null ? Number(ben.manualUsed[win.periodKey]) : null;
         const used = Math.min(maxAmt, Math.max(0, manualVal !== null ? manualVal : autoUsed));
         const remaining = Math.max(0, Math.round((maxAmt - used) * 100) / 100);
         const pct = maxAmt > 0 ? Math.min(100, Math.round((used / maxAmt) * 100)) : 0;
         const done = remaining <= 0.01;
         const urgent = !done && win.daysLeft <= 14;
-        return { win, maxAmt, autoUsed, used, remaining, pct, done, urgent, card };
+        return { win, maxAmt, autoUsed, used, remaining, pct, done, urgent, card, matchedTxs, isManual: manualVal !== null };
       }
 
       function evaluateCoupon(cp) {
@@ -700,27 +746,59 @@
             amount: b.amount,
             cadence: b.cadence,
             merchants: [...(b.merchants || [])],
+            creditKeywords: [...(b.creditKeywords || b.merchants || [])],
             note: b.note || '',
             manualUsed: {}
           }))
         };
       }
 
-      function autoDetectCardsFromData() {
-        const textPool = [
-          ...(state.debts || []).map((d) => `${d.institution || ''} ${d.name || ''}`),
-          ...(state.connections || []).map((c) => `${c.institution || ''} ${(c.accounts || []).join(' ')}`)
-        ].join(' | ').toLowerCase();
-        if (!textPool.trim()) return 0;
+      function autoDetectRedeemedCouponsFromTx(targetState = state) {
+        const txs = Array.isArray(targetState.transactions) ? targetState.transactions : [];
+        if (!Array.isArray(targetState.coupons)) targetState.coupons = [];
         let added = 0;
-        for (const tpl of CARD_TEMPLATES) {
-          const already = (state.cards || []).some((c) => c.templateId === tpl.id || c.name.toLowerCase() === tpl.name.toLowerCase());
-          if (already) continue;
-          if (tpl.keywords.some((kw) => textPool.includes(kw))) {
-            state.cards.push(createCardFromTemplate(tpl));
-            added++;
+        for (const tx of txs) {
+          if (tx.type !== 'income') continue;
+          const title = String(tx.title || '');
+          const isOfferCredit = /amex\s*offer|chase\s*offer|citi\s*(merchant\s*)?offer|offer\s*credit|merchant\s*offer|shop\s*small/i.test(title);
+          if (!isOfferCredit) continue;
+          const extKey = tx.externalId || `offer-${tx.date}-${title}-${tx.amount}`;
+          if (targetState.coupons.some((c) => c.externalId === extKey)) continue;
+          targetState.coupons.push({
+            id: uid('cpn'),
+            externalId: extKey,
+            title: title.replace(/\s+/g, ' ').trim(),
+            cardName: tx.note || 'Card Offer',
+            amount: Math.abs(Number(tx.amount) || 0),
+            minSpend: 0,
+            note: `Auto-pulled statement credit on ${formatShortDate(tx.date)}`,
+            expiresOn: tx.date || '',
+            merchants: [],
+            redeemed: true
+          });
+          added++;
+        }
+        return added;
+      }
+
+      function autoDetectCardsFromData(targetState = state) {
+        const textPool = [
+          ...(targetState.debts || []).map((d) => `${d.institution || ''} ${d.name || ''}`),
+          ...(targetState.connections || []).map((c) => `${c.institution || ''} ${(c.accounts || []).join(' ')}`)
+        ].join(' | ').toLowerCase();
+        let added = 0;
+        if (textPool.trim()) {
+          if (!Array.isArray(targetState.cards)) targetState.cards = [];
+          for (const tpl of CARD_TEMPLATES) {
+            const already = targetState.cards.some((c) => c.templateId === tpl.id || c.name.toLowerCase() === tpl.name.toLowerCase());
+            if (already) continue;
+            if (tpl.keywords.some((kw) => textPool.includes(kw))) {
+              targetState.cards.push(createCardFromTemplate(tpl));
+              added++;
+            }
           }
         }
+        autoDetectRedeemedCouponsFromTx(targetState);
         return added;
       }
 
@@ -1148,8 +1226,8 @@
                             ${dueBadgeHtml(i, d.isOverdue)}
                           </div>
                           <div class="text-xs muted mt-1 flex items-center gap-3 flex-wrap num">
-                            <span>Current: <strong style="color: var(--ink);">${fmtMoney(i.current)}</strong></span>
-                            <span>${i.hasStatement ? 'Statement:' : 'Est. Statement:'} <strong style="color: var(--ink);">${fmtMoney(i.effectiveStatement)}</strong></span>
+                            <span>${i.hasStatement ? 'Statement Balance:' : 'Est. Statement:'} <strong style="color: var(--accent);">${fmtMoney(i.effectiveStatement)}</strong></span>
+                            <span>Total Balance: <strong style="color: var(--ink);">${fmtMoney(i.current)}</strong></span>
                             ${i.minPay > 0 ? `<span>Min due: ${fmtMoney(i.minPay)}</span>` : ''}
                             ${i.apr > 0 ? `<span>${i.apr.toFixed(2)}% APR</span>` : ''}
                           </div>
@@ -1164,7 +1242,7 @@
               ` : `
                 <div class="p-6 rounded-xl border border-dashed text-center space-y-2.5" style="border-color: var(--line);">
                   <p class="text-sm font-bold">No credit cards or loans added yet</p>
-                  <p class="text-xs muted">Connect your Amex, Chase, Capital One, or loan accounts via Plaid, or add them manually.</p>
+                  <p class="text-xs muted">Connect your Amex, Chase, Citi, Capital One, or loan accounts via Plaid, or add them manually.</p>
                   <div class="flex items-center justify-center gap-2 pt-1">
                     <button type="button" data-open-modal="connect" class="btn-primary text-xs">Connect with Plaid</button>
                     <button type="button" data-open-modal="addDebt" class="btn-ghost text-xs">Add Manually</button>
@@ -1179,7 +1257,7 @@
                 <div class="flex items-center justify-between gap-2">
                   <div>
                     <h2 class="display-font text-base font-extrabold">Use Before Reset</h2>
-                    <p class="text-xs muted">Expiring credit card perks sorted soonest first</p>
+                    <p class="text-xs muted">Expiring credit card perks — used so far vs. left</p>
                   </div>
                   <button type="button" data-jump="benefits" class="text-xs font-bold cursor-pointer" style="color: var(--accent);">All Benefits →</button>
                 </div>
@@ -1195,7 +1273,7 @@
                           </div>
                           <div class="text-right shrink-0">
                             <div class="text-sm font-extrabold num" style="color: var(--accent);">${fmtWhole(ev.remaining)} left</div>
-                            <div class="text-[11px] muted num">of ${fmtWhole(ev.maxAmt)}</div>
+                            <div class="text-[11px] muted num">Used ${fmtWhole(ev.used)} of ${fmtWhole(ev.maxAmt)}</div>
                           </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -1331,17 +1409,17 @@
                         </div>
                       </div>
 
-                      <!-- Balance + Statement Balance Breakdown -->
+                      <!-- Statement Balance (Primary) + Total Balance Breakdown -->
                       <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl border" style="background: var(--bg); border-color: var(--line);">
                         <div>
-                          <div class="text-[11px] font-semibold muted">Current Balance</div>
-                          <div class="display-font text-xl font-extrabold num mt-0.5">${fmtMoney(i.current)}</div>
-                          ${i.pending > 0 ? `<div class="text-[11px] muted num">+${fmtMoney(i.pending)} pending</div>` : ''}
+                          <div class="text-[11px] font-semibold muted">${i.hasStatement ? 'Statement Balance' : 'Projected Statement'}</div>
+                          <div class="display-font text-xl font-extrabold num mt-0.5" style="color: var(--accent);">${fmtMoney(i.effectiveStatement)}</div>
+                          <div class="text-[11px] muted">${d.manualStatementLock ? 'Adjusted (Pay Over Time / Flex)' : (i.dueDate ? `Due ${formatShortDate(i.dueDate)}` : 'No due date set')}</div>
                         </div>
                         <div>
-                          <div class="text-[11px] font-semibold muted">${i.hasStatement ? 'Last Statement Balance' : 'Projected Statement'}</div>
-                          <div class="display-font text-xl font-extrabold num mt-0.5" style="color: var(--accent);">${fmtMoney(i.effectiveStatement)}</div>
-                          ${i.hasStatement && Math.abs(i.projectedNextStatement - i.statement) >= 1 ? `<div class="text-[11px] muted num">Next est: ${fmtMoney(i.projectedNextStatement)}</div>` : `<div class="text-[11px] muted">${i.dueDate ? `Due ${formatShortDate(i.dueDate)}` : 'No due date set'}</div>`}
+                          <div class="text-[11px] font-semibold muted">Total / Current Balance</div>
+                          <div class="display-font text-xl font-extrabold num mt-0.5">${fmtMoney(i.current)}</div>
+                          ${i.pending > 0 ? `<div class="text-[11px] muted num">+${fmtMoney(i.pending)} pending</div>` : (i.hasStatement && Math.abs(i.current - i.statement) >= 1 ? `<div class="text-[11px] muted">${i.current > i.statement ? 'Incl. new charges / Pay Over Time' : 'Partial payment applied'}</div>` : '')}
                         </div>
                       </div>
 
@@ -1413,16 +1491,16 @@
                 <div class="text-[11.5px] muted mt-0.5">Across current reset windows</div>
               </div>
               <div class="sheet p-4">
+                <div class="text-xs font-semibold muted">Used So Far</div>
+                <div class="display-font text-2xl font-extrabold num mt-1" style="color: var(--pos);">${fmtWhole(s.annualValueUsed)}</div>
+                <div class="text-[11.5px] muted mt-0.5">Auto-matched from Plaid + manual</div>
+              </div>
+              <div class="sheet p-4">
                 <div class="text-xs font-semibold muted">Expiring in ≤ 14 Days</div>
                 <div class="display-font text-2xl font-extrabold num mt-1" style="color: ${s.urgentBenefits.length ? 'var(--warn)' : 'var(--pos)'};">
                   ${fmtWhole(s.urgentBenefits.reduce((a, x) => a + x.ev.remaining, 0))}
                 </div>
                 <div class="text-[11.5px] muted mt-0.5">${s.urgentBenefits.length} credits resetting soon</div>
-              </div>
-              <div class="sheet p-4">
-                <div class="text-xs font-semibold muted">Claimed This Period</div>
-                <div class="display-font text-2xl font-extrabold num mt-1" style="color: var(--pos);">${fmtWhole(s.annualValueUsed)}</div>
-                <div class="text-[11.5px] muted mt-0.5">Auto-matched + checked off</div>
               </div>
               <div class="sheet p-4">
                 <div class="text-xs font-semibold muted">Total Annual Fees</div>
@@ -1492,12 +1570,19 @@
                             : `<span class="pill" style="background: ${ev.urgent ? 'color-mix(in srgb, var(--warn) 16%, transparent)' : 'var(--hover)'}; color: ${ev.urgent ? 'var(--warn)' : 'var(--muted)'};">${ev.win.resetLabel} · ${ev.win.daysLeft}d left</span>`}
                         </div>
                         ${ben.note ? `<div class="text-xs muted mt-1">${esc(ben.note)}</div>` : ''}
+                        ${ev.matchedTxs && ev.matchedTxs.length ? `
+                          <div class="text-[11px] mt-1 font-semibold" style="color: var(--pos);">
+                            Auto-matched: ${ev.matchedTxs.map((t) => `${esc(t.title)} (${fmtMoney(t.amount)} · ${formatShortDate(t.date)})`).join(', ')}
+                          </div>
+                        ` : ''}
                       </div>
                       <div class="text-right shrink-0">
                         <div class="display-font text-lg font-extrabold num" style="color: ${ev.done ? 'var(--pos)' : 'var(--accent)'};">
-                          ${ev.done ? 'Done' : `${fmtWhole(ev.remaining)} left`}
+                          ${ev.done ? `${fmtWhole(ev.used)} used` : `${fmtWhole(ev.remaining)} left`}
                         </div>
-                        <div class="text-[11px] muted num">${fmtWhole(ev.used)} / ${fmtWhole(ev.maxAmt)} used</div>
+                        <div class="text-[11.5px] font-semibold num" style="color: ${ev.used > 0 ? 'var(--pos)' : 'var(--muted)'};">
+                          Used ${fmtWhole(ev.used)} of ${fmtWhole(ev.maxAmt)}
+                        </div>
                       </div>
                     </div>
 
@@ -1554,8 +1639,13 @@
               <div class="sheet p-4">
                 <div class="text-xs font-semibold muted">Redeemed</div>
                 <div class="display-font text-2xl font-extrabold num mt-1" style="color: var(--accent);">${fmtWhole(s.totalCouponSaved)}</div>
-                <div class="text-[11.5px] muted mt-0.5">Total savings claimed</div>
+                <div class="text-[11.5px] muted mt-0.5">Auto-pulled + checked off</div>
               </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 flex-wrap" style="background: var(--surface); border-color: var(--line);">
+              <span class="muted">Built-in card benefits &amp; redeemed offer credits pull automatically from Plaid. Because banks don't expose un-used Amex/Citi/Chase Offers over Plaid, copy-paste your active offers list in 1 click.</span>
+              <button type="button" data-open-modal="importCoupons" class="btn-ghost py-1.5 px-3 text-xs shrink-0">Paste Offers</button>
             </div>
 
             <!-- Controls -->
@@ -1737,14 +1827,18 @@
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="block text-xs font-semibold muted mb-1">Current Balance ($)</label>
-                <input name="balance" type="number" step="0.01" min="0" required value="${d ? Number(d.balance) || 0 : ''}" placeholder="1250.00" class="field num"/>
+                <label class="block text-xs font-semibold muted mb-1">Statement Balance ($)</label>
+                <input name="statementBalance" type="number" step="0.01" min="0" value="${d && d.statementBalance != null ? Number(d.statementBalance) : ''}" placeholder="e.g. 3715.39" class="field num"/>
               </div>
               <div>
-                <label class="block text-xs font-semibold muted mb-1">Statement Balance ($)</label>
-                <input name="statementBalance" type="number" step="0.01" min="0" value="${d && d.statementBalance != null ? Number(d.statementBalance) : ''}" placeholder="Leave blank to auto-estimate" class="field num"/>
+                <label class="block text-xs font-semibold muted mb-1">Total / Current Balance ($)</label>
+                <input name="balance" type="number" step="0.01" min="0" required value="${d ? Number(d.balance) || 0 : ''}" placeholder="e.g. 4120.00" class="field num"/>
               </div>
             </div>
+            <label class="flex items-center gap-2 text-xs muted">
+              <input name="manualStatementLock" type="checkbox" ${d?.manualStatementLock ? 'checked' : ''} />
+              <span>Keep this exact Statement Balance on Plaid sync (useful for Amex Pay Over Time / Citi Flex Pay)</span>
+            </label>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="block text-xs font-semibold muted mb-1">Payment Due Date</label>
@@ -2035,6 +2129,7 @@
             type: String(fd.get('type') || 'Credit Card'),
             balance: Math.max(0, parseFloat(fd.get('balance')) || 0),
             statementBalance: stRaw !== '' ? Math.max(0, parseFloat(stRaw) || 0) : null,
+            manualStatementLock: stRaw !== '' && fd.get('manualStatementLock') === 'on',
             nextPaymentDueDate: String(fd.get('nextPaymentDueDate') || '').trim(),
             minPayment: Math.max(0, parseFloat(fd.get('minPayment')) || 0),
             apr: Math.max(0, parseFloat(fd.get('apr')) || 0),

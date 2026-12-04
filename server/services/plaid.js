@@ -116,17 +116,30 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
     liabilitiesData = await plaidPost('/liabilities/get', { access_token: item.accessToken }, fetchImpl);
   } catch { /* no liabilities product */ }
 
-  let txData = null;
+  let txList = [];
   try {
     const end = new Date().toISOString().slice(0, 10);
-    // Fetch 95 days so full Quarterly benefit periods are always covered
-    const start = new Date(Date.now() - 95 * 86400 * 1000).toISOString().slice(0, 10);
-    txData = await plaidPost('/transactions/get', {
+    // Fetch 365 days so Annual, Semi-Annual, Quarterly & Monthly benefits all auto-detect exact usage
+    const start = new Date(Date.now() - 365 * 86400 * 1000).toISOString().slice(0, 10);
+    const page1 = await plaidPost('/transactions/get', {
       access_token: item.accessToken,
       start_date: start,
       end_date: end,
-      options: { count: 350, offset: 0 }
+      options: { count: 500, offset: 0 }
     }, fetchImpl);
+    txList = Array.isArray(page1?.transactions) ? [...page1.transactions] : [];
+    const totalTx = Number(page1?.total_transactions) || txList.length;
+    if (totalTx > txList.length && txList.length > 0) {
+      try {
+        const page2 = await plaidPost('/transactions/get', {
+          access_token: item.accessToken,
+          start_date: start,
+          end_date: end,
+          options: { count: 500, offset: txList.length }
+        }, fetchImpl);
+        if (Array.isArray(page2?.transactions)) txList.push(...page2.transactions);
+      } catch { /* best-effort second page */ }
+    }
   } catch { /* non-transaction institution */ }
 
   // Map liabilities statement balance, due date, APR & minimum payments by account_id
@@ -185,7 +198,6 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
 
   // Sum pending charges per account_id so we can project upcoming statement balances accurately
   const pendingByAcc = new Map();
-  const txList = Array.isArray(txData?.transactions) ? txData.transactions : [];
   for (const tx of txList) {
     if (tx.pending && tx.account_id && Number(tx.amount) > 0) {
       pendingByAcc.set(tx.account_id, (pendingByAcc.get(tx.account_id) || 0) + Number(tx.amount));
@@ -202,6 +214,7 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
       const creditLimit = Number(acc.balances?.limit) || 0;
       const debtType = classifyLoanType(acc);
       const existingD = next.debts.find((d) => d.externalId === extId);
+      const plaidStmt = liab?.statementBalance != null ? Math.abs(liab.statementBalance) : null;
       const baseRecord = {
         institution: instName,
         accountId: acc.account_id,
@@ -212,7 +225,10 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
         type: debtType,
         apr: liab?.apr ?? (existingD?.apr || (acc.type === 'credit' ? 21.99 : 6.0)),
         minPayment: liab?.minPayment || existingD?.minPayment || (Math.abs(bal) > 0 ? Math.max(25, Math.round(Math.abs(bal) * 0.025)) : 0),
-        statementBalance: liab?.statementBalance != null ? Math.abs(liab.statementBalance) : (existingD?.statementBalance ?? null),
+        plaidStatementBalance: plaidStmt,
+        statementBalance: existingD?.manualStatementLock && existingD?.statementBalance != null
+          ? existingD.statementBalance
+          : (plaidStmt != null ? plaidStmt : (existingD?.statementBalance ?? null)),
         lastStatementDate: liab?.lastStatementDate || existingD?.lastStatementDate || '',
         nextPaymentDueDate: liab?.nextPaymentDueDate || existingD?.nextPaymentDueDate || '',
         lastPaymentAmount: liab?.lastPaymentAmount ?? existingD?.lastPaymentAmount ?? null,
