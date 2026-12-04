@@ -306,6 +306,11 @@
       border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
       box-shadow: var(--shadow-sm);
     }
+    .cal-cell.has-in {
+      background: var(--surface);
+      border-color: color-mix(in srgb, var(--pos) 45%, var(--line));
+      box-shadow: var(--shadow-sm);
+    }
     .cal-cell.is-selected {
       background: var(--accent-soft);
       border-color: var(--accent);
@@ -325,7 +330,13 @@
       background: var(--accent); color: var(--accent-ink);
       max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    @media (min-width: 640px) { .cal-amt { font-size: 11.5px; padding: 3px 7px; } }
+    .cal-in {
+      font-size: 10px; font-weight: 800; line-height: 1.1;
+      padding: 2px 5px; border-radius: 7px;
+      background: var(--pos); color: #ffffff;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    @media (min-width: 640px) { .cal-amt, .cal-in { font-size: 11px; padding: 2.5px 6px; } }
     .cal-dots { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
     .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
 
@@ -622,21 +633,40 @@
         [/hulu/i, 'https://secure.hulu.com/account'],
         [/disney/i, 'https://www.disneyplus.com/account'],
         [/youtube/i, 'https://www.youtube.com/paid_memberships'],
-        [/apple\.com|icloud|apple tv|apple one/i, 'https://apps.apple.com/account/subscriptions'],
-        [/amazon prime|amzn/i, 'https://www.amazon.com/mc/pipelines/cancellation'],
+        [/apple\.com|apple services|icloud|apple tv|apple music|apple one/i, 'https://apps.apple.com/account/subscriptions'],
+        [/amazon prime|amzn prime|prime video/i, 'https://www.amazon.com/mc/pipelines/cancellation'],
+        [/audible/i, 'https://www.audible.com/account/overview'],
         [/openai|chatgpt/i, 'https://chatgpt.com/#settings/Subscription'],
         [/claude|anthropic/i, 'https://claude.ai/settings/billing'],
+        [/cursor/i, 'https://www.cursor.com/settings'],
+        [/github/i, 'https://github.com/settings/billing/plans'],
         [/adobe/i, 'https://account.adobe.com/plans'],
-        [/uber one|uber/i, 'https://www.uber.com/us/en/u/uber-one/'],
+        [/google one|google storage|google play/i, 'https://play.google.com/store/account/subscriptions'],
+        [/uber one|uber pass/i, 'https://www.uber.com/us/en/u/uber-one/'],
         [/walmart\+|walmart plus/i, 'https://www.walmart.com/account/wplus/manage'],
         [/doordash|dashpass/i, 'https://www.doordash.com/consumer/dashpass/'],
+        [/instacart/i, 'https://www.instacart.com/store/account/manage_instacart_plus'],
         [/peacock/i, 'https://www.peacocktv.com/account/plans'],
         [/paramount/i, 'https://www.paramountplus.com/account/'],
         [/max\.com|hbo/i, 'https://www.max.com/subscription'],
+        [/crunchyroll/i, 'https://www.crunchyroll.com/account/membership'],
+        [/sirius/i, 'https://care.siriusxm.com/'],
         [/nytimes|new york times/i, 'https://myaccount.nytimes.com/seg/subscription'],
         [/peloton/i, 'https://members.onepeloton.com/preferences/subscriptions'],
+        [/planet fitness/i, 'https://www.planetfitness.com/my-account'],
+        [/equinox/i, 'https://www.equinox.com/account'],
+        [/linkedin/i, 'https://www.linkedin.com/mypreferences/d/manage-subscription'],
+        [/canva/i, 'https://www.canva.com/settings/billing-and-teams'],
+        [/notion/i, 'https://www.notion.so/my-account'],
+        [/1password/i, 'https://my.1password.com/billing'],
+        [/playstation|psn/i, 'https://www.playstation.com/acct/management'],
+        [/xbox/i, 'https://account.microsoft.com/services/'],
+        [/nintendo/i, 'https://ec.nintendo.com/my/membership'],
+        [/discord/i, 'https://discord.com/channels/@me'],
         [/dropbox/i, 'https://www.dropbox.com/account/plan'],
-        [/microsoft 365/i, 'https://account.microsoft.com/services/']
+        [/microsoft 365|msft/i, 'https://account.microsoft.com/services/'],
+        [/nordvpn/i, 'https://my.nordaccount.com/billing/subscriptions/'],
+        [/ring\.com/i, 'https://account.ring.com/account/billing']
       ];
 
       function getManageCancelUrl(rec) {
@@ -833,7 +863,7 @@
       }
 
       function createEmptyState() {
-        return { uiMode: loadSavedMode(), onboardingComplete: false, debts: [], cards: [], recurring: [], transactions: [], connections: [] };
+        return { uiMode: loadSavedMode(), onboardingComplete: false, autoSync: true, autoSyncHours: 6, lastSyncedAt: '', assets: [], income: [], debts: [], cards: [], recurring: [], transactions: [], connections: [] };
       }
 
       const nowInit = new Date();
@@ -844,10 +874,11 @@
       let mfaPendingUser = null;
       let pendingPlaidAfterMfa = null;
       let showServerConfig = false;
+      let isSyncingNow = false;
       let activeTab = 'overview';
       let debtFilter = 'all';
-      let recFilter = 'all'; // 'all' | 'bill' | 'subscription' | 'cancel'
-      let calFilter = 'all'; // 'all' | 'debts' | 'recurring'
+      let recFilter = 'all'; // 'all' | 'bill' | 'subscription' | 'cancel' | 'cancelled'
+      let calFilter = 'all'; // 'all' | 'debts' | 'recurring' | 'income'
       let benefitCardFilter = 'all';
       let calYear = nowInit.getFullYear();
       let calMonth = nowInit.getMonth();
@@ -900,14 +931,88 @@
         const v = Math.max(0, Number(amount) || 0);
         if (freq === 'weekly') return (v * 52) / 12;
         if (freq === 'biweekly') return (v * 26) / 12;
+        if (freq === 'semimonthly') return v * 2;
         if (freq === 'quarterly') return v / 3;
         if (freq === 'semiannual') return v / 6;
         if (freq === 'annual') return v / 12;
+        if (freq === 'once') return 0;
         return v;
       }
 
       function freqShortLabel(freq = 'monthly') {
-        return { weekly: '/wk', biweekly: '/2wk', monthly: '/mo', quarterly: '/qtr', semiannual: '/6mo', annual: '/yr' }[freq] || '/mo';
+        return { weekly: '/wk', biweekly: '/2wk', semimonthly: '/2x mo', monthly: '/mo', quarterly: '/qtr', semiannual: '/6mo', annual: '/yr', once: ' one-time' }[freq] || '/mo';
+      }
+
+      function getIncomeDatesInMonth(inc, year, month) {
+        const anchor = String(inc?.nextPayDate || '').trim();
+        if (!anchor || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return [];
+        const pad = (n) => String(n).padStart(2, '0');
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const ymPrefix = `${year}-${pad(month + 1)}-`;
+        const freq = inc.kind === 'bonus' ? 'once' : (inc.frequency || 'biweekly');
+        if (freq === 'once') return anchor.startsWith(ymPrefix) ? [anchor] : [];
+        if (freq === 'monthly') {
+          const d = Math.min(daysInMonth, parseInt(anchor.slice(8, 10), 10) || 1);
+          return [`${ymPrefix}${pad(d)}`];
+        }
+        if (freq === 'semimonthly') {
+          const d1 = Math.min(daysInMonth, parseInt(anchor.slice(8, 10), 10) || 1);
+          const d2 = d1 <= 15 ? Math.min(daysInMonth, d1 + 15) : Math.max(1, d1 - 15);
+          return [...new Set([`${ymPrefix}${pad(Math.min(d1, d2))}`, `${ymPrefix}${pad(Math.max(d1, d2))}`])];
+        }
+        const stepDays = freq === 'weekly' ? 7 : 14;
+        const stepMs = stepDays * 86400000;
+        const anchorMs = Date.parse(`${anchor}T12:00:00Z`);
+        const startMs = Date.parse(`${year}-${pad(month + 1)}-01T12:00:00Z`);
+        const endMs = Date.parse(`${year}-${pad(month + 1)}-${pad(daysInMonth)}T12:00:00Z`);
+        if (Number.isNaN(anchorMs)) return [];
+        const diffSteps = Math.floor((startMs - anchorMs) / stepMs);
+        let cur = anchorMs + diffSteps * stepMs;
+        while (cur < startMs) cur += stepMs;
+        const out = [];
+        while (cur <= endMs) {
+          out.push(new Date(cur).toISOString().slice(0, 10));
+          cur += stepMs;
+        }
+        return out;
+      }
+
+      function getNextIncomeDate(inc) {
+        const anchor = String(inc?.nextPayDate || '').trim();
+        if (!anchor || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return '';
+        const freq = inc.kind === 'bonus' ? 'once' : (inc.frequency || 'biweekly');
+        const todayStr = todayIso();
+        if (freq === 'once' || anchor >= todayStr) return anchor;
+        const stepDays = freq === 'weekly' ? 7 : freq === 'biweekly' ? 14 : 0;
+        if (stepDays > 0) {
+          const stepMs = stepDays * 86400000;
+          const anchorMs = Date.parse(`${anchor}T12:00:00Z`);
+          const todayMs = Date.parse(`${todayStr}T12:00:00Z`);
+          const k = Math.ceil((todayMs - anchorMs) / stepMs);
+          return new Date(anchorMs + Math.max(0, k) * stepMs).toISOString().slice(0, 10);
+        }
+        const dt = new Date(`${anchor}T12:00:00Z`);
+        const todayMs = Date.parse(`${todayStr}T12:00:00Z`);
+        let guard = 0;
+        while (dt.getTime() < todayMs && guard < 48) {
+          if (freq === 'semimonthly') dt.setUTCDate(dt.getUTCDate() + 15);
+          else dt.setUTCMonth(dt.getUTCMonth() + 1);
+          guard++;
+        }
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function formatTimeAgo(iso) {
+        if (!iso) return 'Not yet synced';
+        const ms = new Date(iso).getTime();
+        if (Number.isNaN(ms)) return 'Recently';
+        const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+        if (mins < 1) return 'Just now';
+        if (mins < 60) return `${mins}m ago`;
+        const hrs = Math.round(mins / 60);
+        if (hrs < 24) return `${hrs}h ago`;
+        const days = Math.round(hrs / 24);
+        return `${days}d ago`;
       }
 
       function hydrateState(raw) {
@@ -917,6 +1022,28 @@
           ...base,
           ...raw,
           uiMode: raw.uiMode || loadSavedMode(),
+          autoSync: raw.autoSync !== false,
+          autoSyncHours: Number(raw.autoSyncHours) > 0 ? Number(raw.autoSyncHours) : 6,
+          lastSyncedAt: raw.lastSyncedAt || '',
+          assets: Array.isArray(raw.assets) ? raw.assets.map((a) => ({
+            id: a.id || uid('ast'),
+            externalId: a.externalId || '',
+            name: a.name || 'Checking Account',
+            value: Math.max(0, Number(a.value) || 0),
+            type: a.type || 'Checking',
+            subtype: a.subtype || (String(a.type || '').toLowerCase() === 'savings' ? 'savings' : 'checking'),
+            mask: a.mask || '',
+            institution: a.institution || ''
+          })) : [],
+          income: Array.isArray(raw.income) ? raw.income.map((i) => ({
+            id: i.id || uid('inc'),
+            name: i.name || 'Paycheck',
+            kind: i.kind === 'bonus' ? 'bonus' : 'paycheck',
+            amount: Math.max(0, Number(i.amount) || 0),
+            frequency: i.kind === 'bonus' ? 'once' : (i.frequency || 'biweekly'),
+            nextPayDate: i.nextPayDate || '',
+            note: i.note || ''
+          })) : [],
           debts: Array.isArray(raw.debts) ? raw.debts : [],
           cards: Array.isArray(raw.cards) ? raw.cards.map((c) => ({
             ...c,
@@ -1035,8 +1162,8 @@
         return { label: 'Annual', resetText: 'Resets Dec 31', daysLeft: Math.max(0, Math.round((end - today) / 86400000)), annualFactor: 1 };
       }
 
-      // Build map of YYYY-MM-DD -> unified due items (debts + active recurring bills & subscriptions)
-      function buildCalendarMonthMap(year, month, debts, recurring = [], filter = 'all') {
+      // Build map of YYYY-MM-DD -> unified cashflow items (debts + active recurring bills/subs + paydays & bonuses)
+      function buildCalendarMonthMap(year, month, debts, recurring = [], income = [], filter = 'all') {
         const map = new Map();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const pad = (n) => String(n).padStart(2, '0');
@@ -1101,11 +1228,27 @@
             });
           }
         }
+
+        if (filter === 'all' || filter === 'income') {
+          for (const inc of income) {
+            const dates = getIncomeDatesInMonth(inc, year, month);
+            for (const targetIso of dates) {
+              if (!map.has(targetIso)) map.set(targetIso, []);
+              map.get(targetIso).push({
+                entryType: 'income',
+                inc,
+                amount: Math.max(0, Number(inc.amount) || 0),
+                dotColor: '#059669',
+                isProjected: targetIso !== inc.nextPayDate
+              });
+            }
+          }
+        }
         return map;
       }
 
       // ============================================================
-      // PLAID LINK + OAUTH + SYNC
+      // PLAID LINK + OAUTH + AUTO-SYNC
       // ============================================================
 
       async function probeBackend() {
@@ -1130,7 +1273,10 @@
               mfaPendingUser = null; saveLocalSession(null); state = createEmptyState();
             }
             render();
-            if (currentUser) resumePlaidOAuthIfNeeded();
+            if (currentUser) {
+              resumePlaidOAuthIfNeeded();
+              maybeAutoSync();
+            }
           }
         } catch { backendInfo.connected = false; }
       }
@@ -1168,11 +1314,12 @@
             if (ex.ok && exData.state) {
               const keepOnb = state.onboardingComplete;
               state = hydrateState(exData.state);
-              state.onboardingComplete = keepOnb || state.debts.length > 0;
+              state.onboardingComplete = keepOnb || state.debts.length > 0 || state.assets.length > 0;
               backendInfo.linkedPlaidCount = (backendInfo.linkedPlaidCount || 0) + 1;
               const newCards = autoDetectCardsFromData();
               saveState();
-              showToast(`Connected ${instName} (${exData.syncedAccounts || 0} accounts${newCards ? ` · +${newCards} benefit guide` : ''})`);
+              const subs = (state.recurring || []).filter((x) => x.source === 'Plaid' && x.status !== 'cancelled').length;
+              showToast(`Connected ${instName} (${exData.syncedAccounts || 0} accounts${subs ? ` · ${subs} subs` : ''}${newCards ? ` · +${newCards} guide` : ''})`);
               if (onDone) onDone(); else render();
             } else showToast(exData.error || 'Plaid sync failed');
           },
@@ -1191,23 +1338,80 @@
         else if (attempt < 35) setTimeout(() => resumePlaidOAuthIfNeeded(attempt + 1), 150);
       }
 
-      async function syncPlaidNow() {
-        if (!backendInfo.connected) return showToast('Open your Render URL to sync Plaid.');
+      async function rescanRecurringNow(silent = false) {
+        if (!backendInfo.connected) { if (!silent) showToast('Open your Render URL to scan transactions.'); return; }
         try {
-          showToast('Syncing balances, due dates & scanning subscriptions...');
-          const r = await apiFetch('/api/sync', { method: 'POST' });
+          const r = await apiFetch('/api/recurring/rescan', { method: 'POST' });
           const d = await r.json();
-          if (!r.ok) return showToast(d.error || 'Sync failed');
+          if (!r.ok) { if (!silent) showToast(d.error || 'Re-scan failed'); return; }
           if (d.state) {
             const keepOnb = state.onboardingComplete;
             state = hydrateState(d.state);
             state.onboardingComplete = keepOnb;
-            autoDetectCardsFromData();
             saveState(); render();
-            const plaidSubs = (state.recurring || []).filter((x) => x.source === 'Plaid' && x.status !== 'cancelled').length;
-            showToast(`Synced ${d.syncedAccounts || 0} accounts${plaidSubs ? ` · ${plaidSubs} recurring sub${plaidSubs === 1 ? '' : 's'} found` : ''}`);
+            if (!silent) showToast(d.added > 0 ? `Found ${d.added} more subscription${d.added === 1 ? '' : 's'}! (${d.totalDetected} total)` : `Scanned saved transactions (${d.totalDetected || 0} subscriptions detected)`);
           }
-        } catch { showToast('Unable to reach server for sync'); }
+        } catch { if (!silent) showToast('Could not reach server to re-scan'); }
+      }
+
+      async function syncPlaidNow(opts = {}) {
+        const silent = Boolean(opts?.silent);
+        if (isSyncingNow) return;
+        if (!backendInfo.connected) { if (!silent) showToast('Open your Render URL to sync Plaid.'); return; }
+        isSyncingNow = true;
+        render();
+        try {
+          if (!silent) showToast('Syncing balances, checking & scanning all subscriptions...');
+          const r = await apiFetch('/api/sync', { method: 'POST' });
+          const d = await r.json();
+          if (r.status === 429) {
+            isSyncingNow = false;
+            if (!silent) {
+              // Cooldown active -> immediately run zero-cost rescan over saved transactions
+              await rescanRecurringNow(false);
+            } else {
+              render();
+            }
+            return;
+          }
+          if (!r.ok) {
+            isSyncingNow = false; render();
+            if (!silent) showToast(d.error || 'Sync failed');
+            return;
+          }
+          if (d.state) {
+            const keepOnb = state.onboardingComplete;
+            const keepAuto = state.autoSync;
+            const keepHrs = state.autoSyncHours;
+            state = hydrateState(d.state);
+            state.onboardingComplete = keepOnb;
+            state.autoSync = keepAuto;
+            state.autoSyncHours = keepHrs;
+            state.lastSyncedAt = d.lastSyncedAt || state.lastSyncedAt || new Date().toISOString();
+            autoDetectCardsFromData();
+            saveState();
+            const plaidSubs = (state.recurring || []).filter((x) => x.source === 'Plaid' && x.status !== 'cancelled').length;
+            const warnTxt = Array.isArray(d.warnings) && d.warnings.length ? ` · Note: ${d.warnings[0]}` : '';
+            if (!silent) showToast(`Synced ${d.syncedAccounts || 0} accounts · ${plaidSubs} recurring sub${plaidSubs === 1 ? '' : 's'} found${warnTxt}`);
+          }
+        } catch {
+          if (!silent) showToast('Unable to reach server for sync');
+        } finally {
+          isSyncingNow = false;
+          render();
+        }
+      }
+
+      function maybeAutoSync() {
+        if (!currentUser || !backendInfo.connected || !state.onboardingComplete || isSyncingNow) return;
+        if (state.autoSync === false) return;
+        const hasLinked = (backendInfo.linkedPlaidCount || 0) > 0 || (state.connections || []).some((c) => c.provider === 'Plaid');
+        if (!hasLinked) return;
+        const intervalMs = Math.max(1, Number(state.autoSyncHours) || 6) * 3600000;
+        const lastMs = state.lastSyncedAt ? new Date(state.lastSyncedAt).getTime() : 0;
+        if (!lastMs || Number.isNaN(lastMs) || (Date.now() - lastMs) >= intervalMs) {
+          syncPlaidNow({ silent: true });
+        }
       }
 
       // ============================================================
@@ -1227,6 +1431,35 @@
         const overallUtil = totalCreditLimit > 0 ? Math.round((totalCardBalance / totalCreditLimit) * 100) : null;
         const dueTimeline = [...debts].sort((a, b) => (a.info.daysLeft === null ? 9999 : a.info.daysLeft) - (b.info.daysLeft === null ? 9999 : b.info.daysLeft));
         const missingDueDate = debts.filter((d) => !d.info.dueDate && !d.info.dueDay);
+
+        // Checking & Cash accounts (Plaid depository + manual checking)
+        const cashAccounts = (state.assets || []).filter((a) => {
+          const t = `${a.type || ''} ${a.subtype || ''}`.toLowerCase();
+          return !t || /check|cash|saving|depository|money market/.test(t);
+        });
+        const checkingAccounts = cashAccounts.filter((a) => {
+          const t = `${a.type || ''} ${a.subtype || ''} ${a.name || ''}`.toLowerCase();
+          return !/saving/.test(t) || /checking/.test(t);
+        });
+        const checkingTotal = checkingAccounts.reduce((sum, a) => sum + Math.max(0, Number(a.value) || 0), 0);
+        const cashTotal = cashAccounts.reduce((sum, a) => sum + Math.max(0, Number(a.value) || 0), 0);
+        const cashAfterStatements = checkingTotal - totalStatementDue;
+
+        // Biweekly Paychecks & Bonuses
+        const incomeList = (state.income || []).map((inc) => {
+          const upcomingDate = getNextIncomeDate(inc);
+          return {
+            ...inc,
+            upcomingDate,
+            daysLeft: daysUntilDate(upcomingDate),
+            monthlyAmt: inc.kind === 'bonus' ? 0 : normMonthlyAmt(inc.amount, inc.frequency)
+          };
+        }).sort((a, b) => (a.daysLeft === null ? 9999 : a.daysLeft) - (b.daysLeft === null ? 9999 : b.daysLeft));
+        const paychecks = incomeList.filter((i) => i.kind !== 'bonus');
+        const bonuses = incomeList.filter((i) => i.kind === 'bonus');
+        const monthlyIncomeTotal = paychecks.reduce((sum, i) => sum + i.monthlyAmt, 0);
+        const bonusesTotal = bonuses.reduce((sum, i) => sum + Math.max(0, Number(i.amount) || 0), 0);
+        const nextPayday = incomeList.find((i) => i.daysLeft !== null && i.daysLeft >= 0) || incomeList[0] || null;
 
         const recurring = (state.recurring || []).map((r) => ({
           ...r,
@@ -1259,6 +1492,8 @@
         return {
           debts, cardsDebt, loansDebt, dueTimeline, missingDueDate,
           totalCardBalance, totalLoanBalance, totalDebt, totalStatementDue, totalMinPayments, totalCreditLimit, overallUtil,
+          cashAccounts, checkingAccounts, checkingTotal, cashTotal, cashAfterStatements,
+          incomeList, paychecks, bonuses, monthlyIncomeTotal, bonusesTotal, nextPayday,
           recurring, activeRecurring, activeBills, activeSubs, flaggedToCancel,
           monthlyBillsTotal, monthlySubsTotal, monthlyRecurringTotal, cancelSavingsMonthly,
           totalBenefitsCount, totalAnnualPerkValue, annualFeesTotal
@@ -1289,21 +1524,23 @@
         return first ? `${part}, ${esc(first)}` : part;
       }
 
-      // Reusable Visual Calendar Renderer (Cards, Loans, Rent, Car Insurance & Subscriptions)
+      // Reusable Visual Calendar Renderer (Cards, Loans, Bills, Subs, Biweekly Paychecks & Bonuses)
       function renderCalendarWidget(s, year, month, selectedIso) {
         const monthLabel = new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
         const firstDow = new Date(year, month, 1).getDay();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const pad = (n) => String(n).padStart(2, '0');
         const todayStr = todayIso();
-        const map = buildCalendarMonthMap(year, month, s.debts, s.recurring, calFilter);
+        const map = buildCalendarMonthMap(year, month, s.debts, s.recurring, s.incomeList, calFilter);
 
         let monthTotalDue = 0;
         let monthDueCount = 0;
+        let monthTotalIn = 0;
+        let monthInCount = 0;
         map.forEach((entries) => {
           entries.forEach((e) => {
-            monthTotalDue += e.amount;
-            monthDueCount++;
+            if (e.entryType === 'income') { monthTotalIn += e.amount; monthInCount++; }
+            else { monthTotalDue += e.amount; monthDueCount++; }
           });
         });
 
@@ -1322,14 +1559,21 @@
         for (let day = 1; day <= daysInMonth; day++) {
           const iso = `${year}-${pad(month + 1)}-${pad(day)}`;
           const entries = map.get(iso) || [];
-          const daySum = entries.reduce((sum, e) => sum + e.amount, 0);
+          const outEntries = entries.filter((e) => e.entryType !== 'income');
+          const inEntries = entries.filter((e) => e.entryType === 'income');
+          const dayDue = outEntries.reduce((sum, e) => sum + e.amount, 0);
+          const dayIn = inEntries.reduce((sum, e) => sum + e.amount, 0);
           const isToday = iso === todayStr;
           const isSel = iso === activeIso;
+          const cls = outEntries.length ? 'has-due' : inEntries.length ? 'has-in' : '';
           cells.push(`
-            <button type="button" data-cal-day="${iso}" class="cal-cell ${entries.length ? 'has-due' : ''} ${isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''}" aria-label="${formatLongDate(iso)}${entries.length ? `, ${fmtMoney(daySum)} due` : ''}">
+            <button type="button" data-cal-day="${iso}" class="cal-cell ${cls} ${isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''}" aria-label="${formatLongDate(iso)}${dayIn > 0 ? `, +${fmtMoney(dayIn)} in` : ''}${outEntries.length ? `, ${fmtMoney(dayDue)} due` : ''}">
               <span class="cal-day-num num">${day}</span>
               ${entries.length ? `
-                <span class="cal-amt num">${fmtCompact(daySum)}</span>
+                <div class="stack" style="align-items: center; gap: 2px; max-width: 100%;">
+                  ${dayIn > 0 ? `<span class="cal-in num">+${fmtCompact(dayIn)}</span>` : ''}
+                  ${outEntries.length ? `<span class="cal-amt num">${fmtCompact(dayDue)}</span>` : ''}
+                </div>
                 <span class="cal-dots">${entries.slice(0, 4).map((e) => `<span class="cal-dot" style="background: ${e.dotColor};"></span>`).join('')}</span>
               ` : '<span style="height: 16px;"></span>'}
             </button>
@@ -1337,7 +1581,8 @@
         }
 
         const selectedEntries = map.get(activeIso) || [];
-        const selectedTotal = selectedEntries.reduce((sum, e) => sum + e.amount, 0);
+        const selectedDue = selectedEntries.filter((e) => e.entryType !== 'income').reduce((sum, e) => sum + e.amount, 0);
+        const selectedIn = selectedEntries.filter((e) => e.entryType === 'income').reduce((sum, e) => sum + e.amount, 0);
 
         return `
           <div class="cal-layout">
@@ -1347,7 +1592,7 @@
                 <div>
                   <h2 class="display" style="margin: 0; font-size: 20px; font-weight: 800;">${monthLabel}</h2>
                   <p class="muted num" style="margin: 2px 0 0; font-size: 12.5px;">
-                    ${monthDueCount ? `<strong style="color: var(--accent);">${fmtMoney(monthTotalDue)}</strong> total across ${monthDueCount} payment${monthDueCount === 1 ? '' : 's'}` : 'No payments scheduled in this month'}
+                    ${monthInCount ? `<strong style="color: var(--pos);">+${fmtMoney(monthTotalIn)}</strong> in · ` : ''}${monthDueCount ? `<strong style="color: var(--accent);">${fmtMoney(monthTotalDue)}</strong> due (${monthDueCount})` : (monthInCount ? 'No bills due' : 'No payments or paydays scheduled in this month')}
                   </p>
                 </div>
                 <div class="row g-1">
@@ -1358,7 +1603,7 @@
               </div>
 
               <div class="seg-bar">
-                ${[['all', 'All Due'], ['debts', 'Cards & Loans'], ['recurring', 'Bills & Subs']].map(([id, lbl]) =>
+                ${[['all', 'All'], ['debts', 'Cards & Loans'], ['recurring', 'Bills & Subs'], ['income', 'Paydays']].map(([id, lbl]) =>
                   `<button type="button" data-cal-filter="${id}" class="seg-btn ${calFilter === id ? 'active' : ''}" style="min-height: 30px; padding: 4px 11px; font-size: 11.5px;">${lbl}</button>`).join('')}
               </div>
 
@@ -1378,12 +1623,39 @@
                     <div class="muted" style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">Selected Day</div>
                     <h3 class="display" style="margin: 2px 0 0; font-size: 18px; font-weight: 800;">${formatLongDate(activeIso)}</h3>
                   </div>
-                  ${selectedEntries.length ? `<span class="pill pill-accent num" style="font-size: 13px; padding: 5px 12px;">${fmtMoney(selectedTotal)} due</span>` : ''}
+                  <div class="row g-1 wrap">
+                    ${selectedIn > 0 ? `<span class="pill pill-pos num" style="font-size: 12.5px; padding: 5px 11px;">+${fmtMoney(selectedIn)} in</span>` : ''}
+                    ${selectedDue > 0 ? `<span class="pill pill-accent num" style="font-size: 12.5px; padding: 5px 11px;">${fmtMoney(selectedDue)} due</span>` : ''}
+                  </div>
                 </div>
 
                 ${selectedEntries.length ? `
                   <div class="stack g-2">
                     ${selectedEntries.map((entry) => {
+                      if (entry.entryType === 'income') {
+                        const inc = entry.inc;
+                        const isBonus = inc.kind === 'bonus';
+                        return `
+                          <div style="padding: 14px; border-radius: 16px; background: var(--pos-soft); border: 1px solid color-mix(in srgb, var(--pos) 35%, var(--line));" class="stack g-2">
+                            <div class="between g-2">
+                              <div class="row g-2 min0">
+                                <span class="cal-dot" style="width: 10px; height: 10px; background: var(--pos); flex-shrink: 0;"></span>
+                                <div class="min0">
+                                  <div class="truncate" style="font-size: 14px; font-weight: 800;">${esc(inc.name)}</div>
+                                  <div class="muted" style="font-size: 11.5px;">${isBonus ? 'One-Time Bonus' : `Paycheck (${inc.frequency || 'biweekly'})`}${inc.note ? ` · ${esc(inc.note)}` : ''}</div>
+                                </div>
+                              </div>
+                              <div style="text-align: right; flex-shrink: 0;">
+                                <div class="display num" style="font-size: 18px; font-weight: 800; color: var(--pos);">+${fmtMoney(inc.amount)}</div>
+                                <div class="muted" style="font-size: 11px;">${isBonus ? 'Bonus' : 'Payday'}</div>
+                              </div>
+                            </div>
+                            <div class="between wrap g-2" style="padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--pos) 22%, var(--line)); font-size: 12px;">
+                              <span class="pill pill-pos">${isBonus ? 'Bonus Deposit' : 'Direct Deposit'}</span>
+                              <button type="button" data-edit-income="${inc.id}" class="btn btn-ghost btn-sm" style="min-height: 28px; padding: 4px 10px;">Edit</button>
+                            </div>
+                          </div>`;
+                      }
                       if (entry.entryType === 'debt') {
                         const d = entry.debt, i = d.info;
                         return `
@@ -1438,8 +1710,8 @@
                   </div>
                 ` : `
                   <div style="padding: 20px; border-radius: 16px; background: var(--surface-soft); text-align: center;">
-                    <div style="font-size: 14px; font-weight: 800;">Nothing due on ${formatShortDate(activeIso)}</div>
-                    <p class="muted" style="margin: 4px 0 0; font-size: 12.5px;">Tap any highlighted date on the calendar to inspect bills, subscriptions &amp; statements due that day.</p>
+                    <div style="font-size: 14px; font-weight: 800;">Nothing scheduled on ${formatShortDate(activeIso)}</div>
+                    <p class="muted" style="margin: 4px 0 0; font-size: 12.5px;">Tap any highlighted date to inspect paydays, bonuses, bills, subscriptions &amp; statements.</p>
                   </div>
                 `}
               </section>
@@ -1477,21 +1749,31 @@
             <!-- Warm Hero Strip -->
             <section class="surface" style="padding: 20px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
               <div>
-                <div class="display" style="font-size: clamp(20px, 2.6vw, 24px); font-weight: 800;">${greetingLine()}</div>
+                <div class="row wrap g-2">
+                  <div class="display" style="font-size: clamp(20px, 2.6vw, 24px); font-weight: 800;">${greetingLine()}</div>
+                  ${isSyncingNow ? `<span class="pill pill-accent">● Auto-Syncing…</span>` : (state.lastSyncedAt ? `<span class="pill pill-muted">Synced ${formatTimeAgo(state.lastSyncedAt)}</span>` : '')}
+                </div>
                 <p class="muted" style="margin: 3px 0 0; font-size: 13.5px;">
-                  ${s.debts.length || s.activeRecurring.length
-                    ? `<strong style="color: var(--accent);">${fmtMoney(s.totalStatementDue)}</strong> in statements · <strong style="color: var(--ink);">${fmtWhole(s.monthlyRecurringTotal)}/mo</strong> in bills &amp; subs${s.cancelSavingsMonthly > 0 ? ` · <strong style="color: var(--pos);">save ${fmtWhole(s.cancelSavingsMonthly)}/mo</strong> flagged` : ''}`
-                    : 'Connect your cards with Plaid to auto-detect subscriptions & statement balances, or add apartment rent & car insurance.'}
+                  ${s.checkingTotal > 0 || s.debts.length || s.activeRecurring.length
+                    ? `<strong style="color: var(--pos);">${fmtMoney(s.checkingTotal)}</strong> checking · <strong style="color: var(--accent);">${fmtMoney(s.totalStatementDue)}</strong> statements · <strong style="color: var(--ink);">${fmtWhole(s.monthlyRecurringTotal)}/mo</strong> bills &amp; subs`
+                    : 'Add your checking total, biweekly paycheck & bonuses, or connect via Plaid to auto-sync cards & subscriptions.'}
                 </p>
               </div>
               <div class="row g-2 wrap">
-                <button type="button" data-open-modal="connect" class="btn btn-primary btn-sm">Connect via Plaid</button>
-                <button type="button" data-open-modal="addRecurring" class="btn btn-ghost btn-sm">+ Add Bill / Sub</button>
+                <button type="button" data-open-modal="addChecking" class="btn btn-soft btn-sm">+ Checking</button>
+                <button type="button" data-open-modal="addIncome" class="btn btn-ghost btn-sm">+ Paycheck / Bonus</button>
+                <button type="button" data-open-modal="connect" class="btn btn-primary btn-sm">Connect Plaid</button>
               </div>
             </section>
 
             <!-- 4 Clean KPI Cards -->
             <div class="kpi-grid">
+              <button type="button" data-open-modal="addChecking" class="kpi-card">
+                <span class="muted" style="font-size: 12px; font-weight: 700;">Checking Total</span>
+                <span class="display kpi-val num" style="color: var(--pos);">${fmtMoney(s.checkingTotal)}</span>
+                <span class="muted num" style="font-size: 11.5px;">${s.checkingAccounts.length ? `${s.cashAfterStatements >= 0 ? `${fmtMoney(s.cashAfterStatements)} left after stmts` : `${fmtMoney(Math.abs(s.cashAfterStatements))} short of stmts`}` : '+ Add checking balance'}</span>
+              </button>
+
               <button type="button" data-jump="calendar" class="kpi-card">
                 <span class="muted" style="font-size: 12px; font-weight: 700;">Statement Balances</span>
                 <span class="display kpi-val num" style="color: var(--accent);">${fmtMoney(s.totalStatementDue)}</span>
@@ -1500,29 +1782,117 @@
 
               <button type="button" data-jump="recurring" class="kpi-card">
                 <span class="muted" style="font-size: 12px; font-weight: 700;">Monthly Bills &amp; Subs</span>
-                <span class="display kpi-val num" style="color: var(--pos);">${fmtWhole(s.monthlyRecurringTotal)}</span>
+                <span class="display kpi-val num">${fmtWhole(s.monthlyRecurringTotal)}</span>
                 <span class="muted num" style="font-size: 11.5px;">${s.activeBills.length} bills · ${s.activeSubs.length} subs</span>
               </button>
 
-              <button type="button" data-jump="debts" class="kpi-card">
-                <span class="muted" style="font-size: 12px; font-weight: 700;">Total Debt Balance</span>
-                <span class="display kpi-val num">${fmtMoney(s.totalDebt)}</span>
-                <span class="muted num" style="font-size: 11.5px;">${s.cardsDebt.length} cards · ${s.loansDebt.length} loans</span>
-              </button>
-
-              <button type="button" data-jump="benefits" class="kpi-card">
-                <span class="muted" style="font-size: 12px; font-weight: 700;">Card Benefits Guide</span>
-                <span class="display kpi-val num">${s.totalBenefitsCount} perks</span>
-                <span class="muted num" style="font-size: 11.5px;">${s.totalAnnualPerkValue > 0 ? `Up to ${fmtWhole(s.totalAnnualPerkValue)}/yr` : `${(state.cards || []).length} cards loaded`}</span>
+              <button type="button" data-open-modal="addIncome" class="kpi-card">
+                <span class="muted" style="font-size: 12px; font-weight: 700;">Paychecks &amp; Bonuses</span>
+                <span class="display kpi-val num" style="color: var(--pos);">${s.monthlyIncomeTotal > 0 ? `${fmtWhole(s.monthlyIncomeTotal)}/mo` : (s.bonusesTotal > 0 ? fmtWhole(s.bonusesTotal) : '$0/mo')}</span>
+                <span class="muted num" style="font-size: 11.5px;">${s.nextPayday?.upcomingDate ? `Next ${formatShortDate(s.nextPayday.upcomingDate)} (+${fmtWhole(s.nextPayday.amount)})` : '+ Add biweekly paycheck'}</span>
               </button>
             </div>
 
-            <!-- Interactive Statement Calendar right on Overview! -->
+            <!-- Checking Total + Biweekly Paycheck & Bonuses Cashflow Panel -->
+            <div class="two-col">
+              <!-- Checking Accounts Card -->
+              <section class="surface stack g-3" style="padding: 18px 20px;">
+                <div class="between wrap g-2">
+                  <div>
+                    <h2 class="display" style="margin: 0; font-size: 17px; font-weight: 800;">Checking &amp; Cash Accounts</h2>
+                    <p class="muted num" style="margin: 2px 0 0; font-size: 12px;">
+                      Checking total: <strong style="color: var(--pos);">${fmtMoney(s.checkingTotal)}</strong>${s.cashTotal > s.checkingTotal ? ` · All cash: ${fmtMoney(s.cashTotal)}` : ''}
+                    </p>
+                  </div>
+                  <button type="button" data-open-modal="addChecking" class="btn btn-soft btn-sm">+ Add Checking</button>
+                </div>
+
+                ${s.cashAccounts.length ? `
+                  <div class="stack g-2">
+                    ${s.cashAccounts.map((a) => `
+                      <div class="between g-2" style="padding: 11px 13px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--line);">
+                        <div class="min0">
+                          <div class="row wrap g-1">
+                            <span class="truncate" style="font-size: 13.5px; font-weight: 800;">${esc(a.name)}</span>
+                            <span class="pill ${String(a.subtype || a.type).toLowerCase() === 'savings' ? 'pill-muted' : 'pill-pos'}">${esc(a.type || 'Checking')}</span>
+                          </div>
+                          <div class="muted num" style="font-size: 11.5px;">${a.mask ? `•••• ${esc(a.mask)}` : (a.externalId ? 'Plaid synced' : 'Manual checking')}</div>
+                        </div>
+                        <div class="row g-2" style="flex-shrink: 0;">
+                          <span class="display num" style="font-size: 16px; font-weight: 800; color: var(--pos);">${fmtMoney(a.value)}</span>
+                          <button type="button" data-edit-checking="${a.id}" class="btn btn-ghost btn-sm" style="min-height: 28px; padding: 4px 9px;">Edit</button>
+                          <button type="button" data-del-checking="${a.id}" class="btn btn-danger btn-sm" style="min-height: 28px; padding: 4px 8px;" aria-label="Remove account">×</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `
+                  <div style="padding: 18px; border-radius: 15px; background: var(--surface-soft); text-align: center;">
+                    <div style="font-size: 13.5px; font-weight: 800;">No checking balance added yet</div>
+                    <p class="muted" style="margin: 4px 0 12px; font-size: 12px;">Add your current checking total (or link your checking bank via Plaid) to compare against upcoming statements &amp; bills.</p>
+                    <button type="button" data-open-modal="addChecking" class="btn btn-primary btn-sm">+ Add Checking Total</button>
+                  </div>
+                `}
+              </section>
+
+              <!-- Biweekly Paychecks & Bonuses Card -->
+              <section class="surface stack g-3" style="padding: 18px 20px;">
+                <div class="between wrap g-2">
+                  <div>
+                    <h2 class="display" style="margin: 0; font-size: 17px; font-weight: 800;">Biweekly Paychecks &amp; Bonuses</h2>
+                    <p class="muted num" style="margin: 2px 0 0; font-size: 12px;">
+                      ${s.monthlyIncomeTotal > 0 ? `<strong style="color: var(--pos);">+${fmtWhole(s.monthlyIncomeTotal)}/mo</strong> avg take-home` : 'Add paydays to project cashflow on your calendar'}${s.bonusesTotal > 0 ? ` · <strong>+${fmtWhole(s.bonusesTotal)}</strong> in bonuses` : ''}
+                    </p>
+                  </div>
+                  <div class="row g-1 wrap">
+                    <button type="button" data-open-income-kind="paycheck" class="btn btn-soft btn-sm">+ Paycheck</button>
+                    <button type="button" data-open-income-kind="bonus" class="btn btn-ghost btn-sm">+ Bonus</button>
+                  </div>
+                </div>
+
+                ${s.incomeList.length ? `
+                  <div class="stack g-2">
+                    ${s.incomeList.map((inc) => {
+                      const isBonus = inc.kind === 'bonus';
+                      return `
+                        <div class="between g-2" style="padding: 11px 13px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--line);">
+                          <div class="min0">
+                            <div class="row wrap g-1">
+                              <span class="truncate" style="font-size: 13.5px; font-weight: 800;">${esc(inc.name)}</span>
+                              <span class="pill ${isBonus ? 'pill-accent' : 'pill-pos'}">${isBonus ? 'Bonus' : (inc.frequency || 'Biweekly')}</span>
+                            </div>
+                            <div class="muted num" style="font-size: 11.5px;">
+                              ${inc.upcomingDate ? `${isBonus ? 'Date' : 'Next payday'}: ${formatShortDate(inc.upcomingDate)}${inc.daysLeft !== null && inc.daysLeft >= 0 ? ` (${inc.daysLeft === 0 ? 'Today!' : `in ${inc.daysLeft}d`})` : ''}` : 'Set payday to show on calendar'}
+                              ${inc.note ? ` · ${esc(inc.note)}` : ''}
+                            </div>
+                          </div>
+                          <div class="row g-2" style="flex-shrink: 0;">
+                            <span class="display num" style="font-size: 16px; font-weight: 800; color: var(--pos);">+${fmtMoney(inc.amount)}</span>
+                            <button type="button" data-edit-income="${inc.id}" class="btn btn-ghost btn-sm" style="min-height: 28px; padding: 4px 9px;">Edit</button>
+                            <button type="button" data-del-income="${inc.id}" class="btn btn-danger btn-sm" style="min-height: 28px; padding: 4px 8px;" aria-label="Remove income">×</button>
+                          </div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                ` : `
+                  <div style="padding: 18px; border-radius: 15px; background: var(--surface-soft); text-align: center;">
+                    <div style="font-size: 13.5px; font-weight: 800;">No paychecks or bonuses added yet</div>
+                    <p class="muted" style="margin: 4px 0 12px; font-size: 12px;">Add your biweekly paycheck &amp; next payday — Pence automatically projects every payday &amp; bonus onto your calendar.</p>
+                    <div class="row g-2 wrap" style="justify-content: center;">
+                      <button type="button" data-open-income-kind="paycheck" class="btn btn-primary btn-sm">+ Biweekly Paycheck</button>
+                      <button type="button" data-open-income-kind="bonus" class="btn btn-ghost btn-sm">+ Add Bonus</button>
+                    </div>
+                  </div>
+                `}
+              </section>
+            </div>
+
+            <!-- Interactive Statement & Cashflow Calendar right on Overview! -->
             <section class="stack g-2">
               <div class="between wrap g-2">
                 <div>
-                  <h2 class="display" style="margin: 0; font-size: 18px; font-weight: 800;">Statement Balance Calendar</h2>
-                  <p class="muted" style="margin: 2px 0 0; font-size: 12.5px;">Tap any highlighted date to see which credit cards or loans are due</p>
+                  <h2 class="display" style="margin: 0; font-size: 18px; font-weight: 800;">Statement &amp; Cashflow Calendar</h2>
+                  <p class="muted" style="margin: 2px 0 0; font-size: 12.5px;">Tap any highlighted date to see paydays, bonuses, statements, bills &amp; subscriptions</p>
                 </div>
                 <button type="button" data-jump="calendar" class="btn btn-soft btn-sm">Full Calendar →</button>
               </div>
@@ -1591,6 +1961,7 @@
                   <p class="muted" style="margin: 2px 0 0; font-size: 12px;">Full chronological list of credit cards &amp; loans</p>
                 </div>
                 <div class="row g-2 wrap">
+                  <button type="button" data-open-modal="addIncome" class="btn btn-soft btn-sm">+ Paycheck / Bonus</button>
                   <button type="button" data-open-modal="addRecurring" class="btn btn-ghost btn-sm">+ Add Bill / Sub</button>
                   <button type="button" data-open-modal="addDebt" class="btn btn-primary btn-sm">+ Add Card or Loan</button>
                 </div>
@@ -1789,19 +2160,32 @@
               </div>
             </div>
 
-            <!-- Quick-Add Recurring Bills & Plaid Subscription Scanner -->
+            <!-- Auto-Sync & Plaid Subscription Scanner + Quick-Add Bills -->
             <section class="surface stack g-3" style="padding: 18px 20px;">
               <div class="between wrap g-2">
                 <div>
-                  <h2 class="display" style="margin: 0; font-size: 17px; font-weight: 800;">Add Recurring Bills or Scan Subscriptions</h2>
-                  <p class="muted" style="margin: 2px 0 0; font-size: 12.5px;">Tap a quick preset for rent &amp; car insurance, or sync Plaid to automatically find recurring subscriptions charged to your cards.</p>
+                  <div class="row wrap g-2">
+                    <h2 class="display" style="margin: 0; font-size: 17px; font-weight: 800;">Auto-Sync &amp; Subscription Scanner</h2>
+                    <span class="pill ${isSyncingNow ? 'pill-accent' : (state.autoSync !== false ? 'pill-pos' : 'pill-muted')}">
+                      ${isSyncingNow ? '● Syncing Plaid…' : (state.autoSync !== false ? `● Auto-Sync ON (${state.autoSyncHours || 6}h)` : '○ Auto-Sync Off')}
+                    </span>
+                    <span class="muted" style="font-size: 12px;">Last synced: ${formatTimeAgo(state.lastSyncedAt)}</span>
+                  </div>
+                  <p class="muted" style="margin: 3px 0 0; font-size: 12.5px;">Pence auto-syncs your connected Plaid cards &amp; checking accounts whenever you open the app and scans 12 months of charges for subscriptions (including multi-tier Apple/Google/Amazon subs).</p>
                 </div>
                 <div class="row g-2 wrap">
-                  <button type="button" id="btnScanPlaidSubs" class="btn btn-soft btn-sm">Scan Plaid Subs</button>
+                  <select id="selAutoSync" aria-label="Auto-sync schedule" class="field" style="width: auto; padding: 6px 10px; font-size: 12.5px; min-height: 34px;">
+                    <option value="6" ${state.autoSync !== false && (state.autoSyncHours || 6) === 6 ? 'selected' : ''}>Auto-Sync: Every 6h</option>
+                    <option value="12" ${state.autoSync !== false && state.autoSyncHours === 12 ? 'selected' : ''}>Auto-Sync: Every 12h</option>
+                    <option value="24" ${state.autoSync !== false && state.autoSyncHours === 24 ? 'selected' : ''}>Auto-Sync: Daily</option>
+                    <option value="0" ${state.autoSync === false ? 'selected' : ''}>Auto-Sync: Manual Only</option>
+                  </select>
+                  <button type="button" id="btnScanPlaidSubs" class="btn btn-soft btn-sm">${isSyncingNow ? 'Syncing…' : 'Sync & Scan Plaid'}</button>
+                  <button type="button" id="btnRescanSubs" class="btn btn-ghost btn-sm">Re-Scan Saved Txs</button>
                   <button type="button" data-open-modal="addRecurring" class="btn btn-primary btn-sm">+ Add Custom</button>
                 </div>
               </div>
-              <div class="row wrap g-2">
+              <div class="row wrap g-2" style="padding-top: 8px; border-top: 1px solid var(--line);">
                 ${QUICK_BILL_PRESETS.map((p, idx) => `
                   <button type="button" data-quick-preset="${idx}" class="btn btn-ghost btn-sm" style="border-radius: 999px; font-size: 12.5px;">
                     + ${esc(p.name)}
@@ -2020,11 +2404,12 @@
 
         if (type === 'quickAdd') {
           h = `${head('Quick Add')}<div class="stack g-2">${[
+            ['addChecking', 'Checking or Cash Account', 'Track your current checking balance alongside upcoming bills'],
+            ['addIncome', 'Biweekly Paycheck or Bonus', 'Add paydays & bonuses so they appear right on your calendar'],
             ['addRecurring', 'Recurring Bill or Subscription', 'Add apartment rent, car insurance, utilities, or a subscription'],
             ['addDebt', 'Credit Card or Loan', 'Add statement balance, total balance & due date to your calendar'],
             ['addCardBook', 'Credit Card Benefits Guide', 'Load Amex Platinum, Gold, Citi, Chase, Venture X benefits'],
-            ['addBenefit', 'Custom Card Benefit Info', 'Add a recurring perk to any card in your guide'],
-            ['connect', 'Connect via Plaid', 'Auto-sync balances, statement balances, due dates & subscriptions']
+            ['connect', 'Connect via Plaid', 'Auto-sync checking, cards, statement balances & subscriptions']
           ].map(([m, t, d]) => `
             <button type="button" data-open-modal="${m}" class="between" style="padding: 13px 15px; border-radius: 15px; background: var(--surface-soft); border: 1px solid var(--line); cursor: pointer; text-align: left; font-family: inherit; color: var(--ink);">
               <div><div style="font-size: 14px; font-weight: 800;">${t}</div><div class="muted" style="font-size: 12px;">${d}</div></div>
@@ -2032,16 +2417,25 @@
             </button>`).join('')}</div>`;
         } else if (type === 'connect') {
           const conns = state.connections || [];
-          h = `${head('Connect Cards & Loans', 'Live Plaid sync for balances, statements, due dates & subscriptions')}<div class="stack g-3">
+          h = `${head('Connect & Auto-Sync', 'Live Plaid sync for checking, cards, statements & subscriptions')}<div class="stack g-3">
             <div style="padding: 16px; border-radius: 16px; background: var(--surface-soft); border: 1px solid var(--line);" class="stack g-2">
               <div class="between">
                 <strong style="font-size: 14px;">Plaid Live Sync</strong>
                 <span class="pill ${backendInfo.plaidConfigured ? 'pill-pos' : 'pill-muted'}">${backendInfo.plaidConfigured ? `● ${backendInfo.plaidEnv === 'production' ? 'Production' : 'Sandbox'}` : '○ Server Needed'}</span>
               </div>
-              <p class="muted" style="margin: 0; font-size: 12.5px;">Syncs credit card &amp; loan balances, statement balances, payment due dates, APRs &amp; detects active recurring subscriptions automatically.</p>
+              <p class="muted" style="margin: 0; font-size: 12.5px;">Syncs checking balances, credit cards, loans, statement balances, payment due dates &amp; automatically scans 12 months of charges for subscriptions.</p>
+              <div class="between wrap g-2" style="padding-top: 6px; border-top: 1px solid var(--line);">
+                <div class="muted" style="font-size: 12px;">Last synced: <strong style="color: var(--ink);">${formatTimeAgo(state.lastSyncedAt)}</strong></div>
+                <select id="selAutoSyncModal" aria-label="Auto-sync frequency" class="field" style="width: auto; padding: 5px 10px; font-size: 12px; min-height: 32px;">
+                  <option value="6" ${state.autoSync !== false && (state.autoSyncHours || 6) === 6 ? 'selected' : ''}>Auto-Sync: Every 6h</option>
+                  <option value="12" ${state.autoSync !== false && state.autoSyncHours === 12 ? 'selected' : ''}>Auto-Sync: Every 12h</option>
+                  <option value="24" ${state.autoSync !== false && state.autoSyncHours === 24 ? 'selected' : ''}>Auto-Sync: Daily</option>
+                  <option value="0" ${state.autoSync === false ? 'selected' : ''}>Auto-Sync: Manual Only</option>
+                </select>
+              </div>
               <div class="grid-2">
-                <button type="button" id="btnPlaidConnect" class="btn btn-primary btn-sm">Connect Card / Loan</button>
-                <button type="button" id="btnPlaidSyncModal" class="btn btn-ghost btn-sm">Sync Now</button>
+                <button type="button" id="btnPlaidConnect" class="btn btn-primary btn-sm">Connect Bank / Card</button>
+                <button type="button" id="btnPlaidSyncModal" class="btn btn-ghost btn-sm">Sync &amp; Scan Now</button>
               </div>
             </div>
 
@@ -2066,6 +2460,50 @@
               </form>
             </div>
           </div>`;
+        } else if (type === 'addChecking' || (type === 'editChecking' && extra)) {
+          const a = type === 'editChecking' ? (state.assets || []).find((x) => x.id === extra) : null;
+          h = `${head(a ? `Edit ${esc(a.name)}` : 'Add Checking Account', 'Track your live checking cash total right next to your bills & statements')}<form id="fChecking" data-aid="${a ? a.id : ''}" class="stack g-3">
+            <div class="grid-2">
+              <div><label class="lbl">Account Name</label><input name="name" required value="${esc(a?.name || '')}" placeholder="e.g. Chase Total Checking" class="field"/></div>
+              <div><label class="lbl">Account Type</label><select name="type" class="field">
+                <option value="Checking" ${(a?.type || 'Checking') !== 'Savings' ? 'selected' : ''}>Checking</option>
+                <option value="Savings" ${a?.type === 'Savings' ? 'selected' : ''}>Savings / Cash Reserve</option>
+              </select></div>
+            </div>
+            <div class="grid-2">
+              <div><label class="lbl">Current Balance ($)</label><input name="value" type="number" step="0.01" min="0" required value="${a ? Number(a.value) || 0 : ''}" placeholder="e.g. 5420.50" class="field num"/></div>
+              <div><label class="lbl">Last 4 (Optional)</label><input name="mask" maxlength="4" value="${esc(a?.mask || '')}" placeholder="4321" class="field num"/></div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">${a ? 'Save Balance' : 'Add Checking Account'}</button>
+          </form>`;
+        } else if (type === 'addIncome' || (type === 'editIncome' && extra)) {
+          const existing = type === 'editIncome' ? (state.income || []).find((x) => x.id === extra) : null;
+          const presetKind = !existing && extra === 'bonus' ? 'bonus' : (existing?.kind || 'paycheck');
+          const inc = existing || { kind: presetKind, frequency: presetKind === 'bonus' ? 'once' : 'biweekly', name: presetKind === 'bonus' ? 'Bonus' : 'Biweekly Paycheck' };
+          h = `${head(existing ? `Edit ${esc(existing.name)}` : (presetKind === 'bonus' ? 'Add Bonus' : 'Add Biweekly Paycheck or Bonus'), 'Projected automatically onto your monthly calendar in green')}<form id="fIncome" data-iid="${existing ? existing.id : ''}" class="stack g-3">
+            <div class="grid-2">
+              <div><label class="lbl">Type</label><select name="kind" id="selIncomeKind" class="field">
+                <option value="paycheck" ${inc.kind !== 'bonus' ? 'selected' : ''}>Paycheck (Biweekly / Regular)</option>
+                <option value="bonus" ${inc.kind === 'bonus' ? 'selected' : ''}>One-Time Bonus / Windfall</option>
+              </select></div>
+              <div><label class="lbl">Name</label><input name="name" required value="${esc(existing ? inc.name : '')}" placeholder="${inc.kind === 'bonus' ? 'e.g. Year-End Bonus' : 'e.g. Biweekly Paycheck'}" class="field"/></div>
+            </div>
+            <div class="grid-2">
+              <div><label class="lbl">Take-Home Amount ($)</label><input name="amount" type="number" step="0.01" min="0.01" required value="${existing ? Number(inc.amount) || '' : ''}" placeholder="e.g. 2850.00" class="field num"/></div>
+              <div><label class="lbl">Pay Schedule</label><select name="frequency" id="selIncomeFreq" class="field">
+                <option value="biweekly" ${inc.frequency === 'biweekly' ? 'selected' : ''}>Biweekly (Every 2 Weeks)</option>
+                <option value="weekly" ${inc.frequency === 'weekly' ? 'selected' : ''}>Weekly</option>
+                <option value="semimonthly" ${inc.frequency === 'semimonthly' ? 'selected' : ''}>Twice a Month (1st &amp; 15th)</option>
+                <option value="monthly" ${inc.frequency === 'monthly' ? 'selected' : ''}>Monthly</option>
+                <option value="once" ${inc.kind === 'bonus' || inc.frequency === 'once' ? 'selected' : ''}>One-Time Bonus</option>
+              </select></div>
+            </div>
+            <div class="grid-2">
+              <div><label class="lbl">${inc.kind === 'bonus' ? 'Bonus Date' : 'Next Payday Date'}</label><input name="nextPayDate" type="date" required value="${esc(inc.nextPayDate || todayIso())}" class="field"/></div>
+              <div><label class="lbl">Note (Optional)</label><input name="note" value="${esc(inc.note || '')}" placeholder="e.g. Direct deposit / Q4 bonus" class="field"/></div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">${existing ? 'Save Changes' : 'Add to Cashflow & Calendar'}</button>
+          </form>`;
         } else if (type === 'addDebt' || (type === 'editDebt' && extra)) {
           const d = type === 'editDebt' ? (state.debts || []).find((x) => x.id === extra) : null;
           h = `${head(d ? `Edit ${esc(d.name)}` : 'Add Credit Card or Loan', 'Set your statement balance, total balance & due date')}<form id="fDebt" data-did="${d ? d.id : ''}" class="stack g-3">
@@ -2261,6 +2699,63 @@
         if (fSrv) fSrv.onsubmit = async (e) => {
           e.preventDefault(); setBackendBaseUrl(new FormData(fSrv).get('url')); await probeBackend(); openModal('connect');
           showToast(backendInfo.connected ? 'Connected to Pence server!' : 'Saved URL');
+        };
+        const selAutoModal = document.getElementById('selAutoSyncModal');
+        if (selAutoModal) selAutoModal.onchange = () => {
+          const hrs = Number(selAutoModal.value);
+          state.autoSync = hrs > 0;
+          if (hrs > 0) state.autoSyncHours = hrs;
+          saveState(); render();
+          showToast(hrs > 0 ? `Auto-Sync set to every ${hrs} hours` : 'Auto-Sync turned off (manual only)');
+        };
+
+        const fCheck = document.getElementById('fChecking');
+        if (fCheck) fCheck.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fCheck), aid = fCheck.dataset.aid;
+          const accType = String(fd.get('type') || 'Checking');
+          const rec = {
+            name: String(fd.get('name') || '').trim(),
+            type: accType,
+            subtype: accType.toLowerCase() === 'savings' ? 'savings' : 'checking',
+            value: Math.max(0, parseFloat(fd.get('value')) || 0),
+            mask: String(fd.get('mask') || '').trim()
+          };
+          if (!rec.name) return;
+          if (!Array.isArray(state.assets)) state.assets = [];
+          if (aid) { const ex = state.assets.find((x) => x.id === aid); if (ex) Object.assign(ex, rec); }
+          else state.assets.push({ id: uid('ast'), ...rec });
+          saveState(); closeModal(); render();
+          showToast(aid ? `Updated ${rec.name}` : `Added ${rec.name} (${fmtMoney(rec.value)})`);
+        };
+
+        const selKind = document.getElementById('selIncomeKind');
+        const selFreq = document.getElementById('selIncomeFreq');
+        if (selKind && selFreq) selKind.onchange = () => {
+          if (selKind.value === 'bonus') selFreq.value = 'once';
+          else if (selFreq.value === 'once') selFreq.value = 'biweekly';
+        };
+        const fInc = document.getElementById('fIncome');
+        if (fInc) fInc.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(fInc), iid = fInc.dataset.iid;
+          const kind = String(fd.get('kind') || 'paycheck') === 'bonus' ? 'bonus' : 'paycheck';
+          const freq = kind === 'bonus' ? 'once' : String(fd.get('frequency') || 'biweekly');
+          const payDate = String(fd.get('nextPayDate') || '').trim();
+          const rec = {
+            name: String(fd.get('name') || '').trim() || (kind === 'bonus' ? 'Bonus' : 'Biweekly Paycheck'),
+            kind,
+            amount: Math.max(0, parseFloat(fd.get('amount')) || 0),
+            frequency: freq,
+            nextPayDate: payDate,
+            note: String(fd.get('note') || '').trim()
+          };
+          if (!Array.isArray(state.income)) state.income = [];
+          if (iid) { const ex = state.income.find((x) => x.id === iid); if (ex) Object.assign(ex, rec); }
+          else state.income.push({ id: uid('inc'), ...rec });
+          if (payDate) calSelectedIso = payDate;
+          saveState(); closeModal(); render(); celebrateBurst(e);
+          showToast(iid ? `Updated ${rec.name}` : `Added ${rec.name} (+${fmtMoney(rec.amount)})`);
         };
 
         const fDebt = document.getElementById('fDebt');
@@ -2693,12 +3188,41 @@
         document.querySelectorAll('[data-pay-debt]').forEach((b) => { b.onclick = () => openModal('payDebt', b.dataset.payDebt); });
         document.querySelectorAll('[data-del-debt]').forEach((b) => { b.onclick = () => { state.debts = (state.debts || []).filter((d) => d.id !== b.dataset.delDebt); saveState(); render(); showToast('Account removed'); }; });
 
-        // Recurring Bills & Subscriptions actions
+        // Checking & Cash accounts actions
+        document.querySelectorAll('[data-edit-checking]').forEach((b) => { b.onclick = () => openModal('editChecking', b.dataset.editChecking); });
+        document.querySelectorAll('[data-del-checking]').forEach((b) => {
+          b.onclick = () => {
+            state.assets = (state.assets || []).filter((a) => a.id !== b.dataset.delChecking);
+            saveState(); render(); showToast('Account removed');
+          };
+        });
+
+        // Biweekly Paychecks & Bonuses actions
+        document.querySelectorAll('[data-open-income-kind]').forEach((b) => { b.onclick = () => openModal('addIncome', b.dataset.openIncomeKind); });
+        document.querySelectorAll('[data-edit-income]').forEach((b) => { b.onclick = () => openModal('editIncome', b.dataset.editIncome); });
+        document.querySelectorAll('[data-del-income]').forEach((b) => {
+          b.onclick = () => {
+            state.income = (state.income || []).filter((i) => i.id !== b.dataset.delIncome);
+            saveState(); render(); showToast('Income item removed');
+          };
+        });
+
+        // Recurring Bills & Subscriptions + Auto-Sync actions
+        const selAuto = document.getElementById('selAutoSync');
+        if (selAuto) selAuto.onchange = () => {
+          const hrs = Number(selAuto.value);
+          state.autoSync = hrs > 0;
+          if (hrs > 0) state.autoSyncHours = hrs;
+          saveState(); render();
+          showToast(hrs > 0 ? `Auto-Sync ON (every ${hrs}h)` : 'Auto-Sync set to manual only');
+        };
         const bScan = document.getElementById('btnScanPlaidSubs');
         if (bScan) bScan.onclick = () => {
           if (backendInfo.connected && (backendInfo.linkedPlaidCount > 0 || (state.connections || []).length > 0)) syncPlaidNow();
           else openModal('connect');
         };
+        const bRescan = document.getElementById('btnRescanSubs');
+        if (bRescan) bRescan.onclick = () => rescanRecurringNow(false);
         document.querySelectorAll('[data-rec-filter]').forEach((b) => { b.onclick = () => { recFilter = b.dataset.recFilter; render(); }; });
         document.querySelectorAll('[data-quick-preset]').forEach((b) => {
           b.onclick = () => {
@@ -2797,8 +3321,8 @@
       document.getElementById('btnAddRail').onclick = () => openModal('quickAdd');
       document.getElementById('btnAddMobile').onclick = () => openModal('quickAdd');
       document.getElementById('btnQuickAddTop').onclick = () => openModal('quickAdd');
-      document.getElementById('btnSyncTop').onclick = syncPlaidNow;
-      document.getElementById('btnSyncMobile').onclick = syncPlaidNow;
+      document.getElementById('btnSyncTop').onclick = () => syncPlaidNow();
+      document.getElementById('btnSyncMobile').onclick = () => syncPlaidNow();
       document.getElementById('modalRoot').onclick = (e) => { if (e.target.id === 'modalRoot') closeModal(); };
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeModal();
@@ -2811,6 +3335,8 @@
         if (e.key === '4') { activeTab = 'recurring'; render(); }
         if (e.key === '5') { activeTab = 'benefits'; render(); }
       });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) maybeAutoSync(); });
+      if (typeof setInterval === 'function') setInterval(maybeAutoSync, 30 * 60 * 1000);
 
       render();
       probeBackend();
