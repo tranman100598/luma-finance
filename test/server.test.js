@@ -450,7 +450,7 @@ test('createPlaidLinkToken falls back to primary product when optional_products 
     const res = await createPlaidLinkToken('owner-1', mockFetch, 'bank');
     assert.equal(res.link_token, 'link-prod-fallback-ok');
     assert.equal(bodies.length, 2);
-    assert.deepEqual(bodies[0].optional_products, ['investments', 'liabilities']);
+    assert.deepEqual(bodies[0].optional_products, ['liabilities']);
     assert.equal(bodies[1].optional_products, undefined);
     assert.deepEqual(bodies[1].products, ['transactions']);
   } finally {
@@ -459,7 +459,7 @@ test('createPlaidLinkToken falls back to primary product when optional_products 
   }
 });
 
-test('syncPlaidItemIntoState handles null liabilities arrays (student/mortgage/aprs: null) from Amex', async () => {
+test('syncPlaidItemIntoState captures statement balance, due date, pending charges, $0 cards, and null liabilities', async () => {
   process.env.PLAID_CLIENT_ID = 'test-client';
   process.env.PLAID_SECRET = 'test-secret';
   const mockFetch = async (url) => {
@@ -468,7 +468,10 @@ test('syncPlaidItemIntoState handles null liabilities arrays (student/mortgage/a
       return {
         ok: true,
         json: async () => ({
-          accounts: [{ account_id: 'amex-1', name: 'Platinum Card', mask: '1008', type: 'credit', balances: { current: 842.50 } }]
+          accounts: [
+            { account_id: 'amex-1', name: 'Platinum Card', mask: '1008', type: 'credit', balances: { current: 842.50, limit: 25000 } },
+            { account_id: 'amex-2', name: 'Gold Card', mask: '2004', type: 'credit', balances: { current: 0 } }
+          ]
         })
       };
     }
@@ -477,7 +480,14 @@ test('syncPlaidItemIntoState handles null liabilities arrays (student/mortgage/a
         ok: true,
         json: async () => ({
           liabilities: {
-            credit: [{ account_id: 'amex-1', aprs: null, minimum_payment_amount: 45 }],
+            credit: [{
+              account_id: 'amex-1',
+              aprs: null,
+              minimum_payment_amount: 45,
+              last_statement_balance: 612.30,
+              last_statement_issue_date: '2026-11-28',
+              next_payment_due_date: '2026-12-23'
+            }],
             student: null,
             mortgage: null
           }
@@ -488,7 +498,10 @@ test('syncPlaidItemIntoState handles null liabilities arrays (student/mortgage/a
       return {
         ok: true,
         json: async () => ({
-          transactions: [{ transaction_id: 't-amex-1', name: 'LULULEMON', amount: 75.00, date: '2026-12-01', pending: false }]
+          transactions: [
+            { transaction_id: 't-amex-1', account_id: 'amex-1', name: 'LULULEMON', amount: 75.00, date: '2026-12-01', pending: false },
+            { transaction_id: 't-amex-p', account_id: 'amex-1', name: 'RESY DINING', amount: 110.00, date: '2026-12-03', pending: true }
+          ]
         })
       };
     }
@@ -497,10 +510,17 @@ test('syncPlaidItemIntoState handles null liabilities arrays (student/mortgage/a
 
   try {
     const synced = await syncPlaidItemIntoState({}, { itemId: 'item-amex', accessToken: 'access-prod-amex', institution: 'American Express' }, mockFetch);
-    assert.equal(synced.syncedAccounts, 1);
+    assert.equal(synced.syncedAccounts, 2);
     assert.equal(synced.syncedTransactions, 1);
-    assert.equal(synced.state.debts[0].balance, 842.5);
-    assert.equal(synced.state.debts[0].minPayment, 45);
+    assert.equal(synced.state.debts.length, 2);
+    const plat = synced.state.debts.find((d) => d.accountId === 'amex-1');
+    assert.equal(plat.balance, 842.5);
+    assert.equal(plat.statementBalance, 612.3);
+    assert.equal(plat.nextPaymentDueDate, '2026-12-23');
+    assert.equal(plat.pendingAmount, 110);
+    assert.equal(plat.creditLimit, 25000);
+    assert.equal(plat.mask, '1008');
+    assert.equal(plat.minPayment, 45);
     assert.equal(synced.state.transactions[0].title, 'LULULEMON');
   } finally {
     delete process.env.PLAID_CLIENT_ID;

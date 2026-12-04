@@ -44,9 +44,9 @@ export async function createPlaidLinkToken(userId = 'pence-owner', fetchImpl = f
   const isBrokerage = mode === 'brokerage';
   const payload = {
     user: { client_user_id: userId },
-    client_name: 'Pence Personal Finance',
+    client_name: 'Pence Credit & Loans',
     products: isBrokerage ? ['investments'] : ['transactions'],
-    optional_products: isBrokerage ? ['transactions'] : ['investments', 'liabilities'],
+    optional_products: isBrokerage ? ['transactions'] : ['liabilities'],
     country_codes: ['US'],
     language: 'en'
   };
@@ -64,14 +64,14 @@ export async function createPlaidLinkToken(userId = 'pence-owner', fetchImpl = f
       /not authorized|use case|product/i.test(msg);
 
     // If Plaid only approved the primary product (e.g. Transactions) and not optional_products
-    // (Investments / Liabilities), automatically retry with just the primary product.
+    // (Liabilities), automatically retry with just the primary product.
     if (isProductAuthErr && payload.optional_products?.length) {
       const { optional_products: _drop, ...minimalPayload } = payload;
       try {
         return await plaidPost('/link/token/create', minimalPayload, fetchImpl);
       } catch (retryErr) {
         if (isBrokerage && /not authorized|use case|product/i.test(String(retryErr?.message || ''))) {
-          throw new Error('Your Plaid Production account does not have the Investments product enabled yet. Enable Investments in Plaid Dashboard → Developers → Products (or Team Settings → Use Cases), or use Connect Bank for checking & credit cards.');
+          throw new Error('Your Plaid Production account does not have the Investments product enabled yet. Enable Investments in Plaid Dashboard → Developers → Products.');
         }
         throw retryErr;
       }
@@ -88,6 +88,15 @@ export async function removePlaidItem(accessToken, fetchImpl = fetch) {
   return plaidPost('/item/remove', { access_token: accessToken }, fetchImpl);
 }
 
+function classifyLoanType(acc) {
+  if (acc.type === 'credit') return 'Credit Card';
+  const sub = `${acc.subtype || ''} ${acc.name || ''}`.toLowerCase();
+  if (/student/.test(sub)) return 'Student Loan';
+  if (/mortgage|home/.test(sub)) return 'Mortgage';
+  if (/auto|car|vehicle/.test(sub)) return 'Auto Loan';
+  return 'Loan';
+}
+
 export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
   const next = structuredClone(state || {});
   delete next.isSample;
@@ -99,14 +108,9 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
 
   const instName = item.institution || 'Plaid Institution';
   const accResp = await plaidPost('/accounts/get', { access_token: item.accessToken }, fetchImpl);
-  const accounts = accResp.accounts || [];
+  const accounts = Array.isArray(accResp.accounts) ? accResp.accounts : [];
 
   // Optional products (gracefully ignored if institution doesn't support one)
-  let holdingsData = null;
-  try {
-    holdingsData = await plaidPost('/investments/holdings/get', { access_token: item.accessToken }, fetchImpl);
-  } catch { /* non-investment institution */ }
-
   let liabilitiesData = null;
   try {
     liabilitiesData = await plaidPost('/liabilities/get', { access_token: item.accessToken }, fetchImpl);
@@ -115,16 +119,17 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
   let txData = null;
   try {
     const end = new Date().toISOString().slice(0, 10);
-    const start = new Date(Date.now() - 60 * 86400 * 1000).toISOString().slice(0, 10);
+    // Fetch 95 days so full Quarterly benefit periods are always covered
+    const start = new Date(Date.now() - 95 * 86400 * 1000).toISOString().slice(0, 10);
     txData = await plaidPost('/transactions/get', {
       access_token: item.accessToken,
       start_date: start,
       end_date: end,
-      options: { count: 250, offset: 0 }
+      options: { count: 350, offset: 0 }
     }, fetchImpl);
-  } catch { /* investment-only institution */ }
+  } catch { /* non-transaction institution */ }
 
-  // Map liabilities APR & minimum payments by account_id
+  // Map liabilities statement balance, due date, APR & minimum payments by account_id
   // Note: Plaid returns `null` (not `[]`) for empty liability categories (e.g. student: null, mortgage: null)
   const liabByAcc = new Map();
   if (liabilitiesData?.liabilities) {
@@ -136,77 +141,96 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
       if (!c?.account_id) return;
       const aprs = Array.isArray(c.aprs) ? c.aprs : [];
       const purchaseApr = aprs.find((a) => a?.apr_type === 'purchase_apr')?.apr_percentage || aprs[0]?.apr_percentage || 20.99;
-      liabByAcc.set(c.account_id, { apr: purchaseApr, minPayment: c.minimum_payment_amount || 35 });
+      liabByAcc.set(c.account_id, {
+        apr: purchaseApr,
+        minPayment: Number(c.minimum_payment_amount) || 0,
+        statementBalance: c.last_statement_balance != null ? Number(c.last_statement_balance) : null,
+        lastStatementDate: c.last_statement_issue_date || '',
+        nextPaymentDueDate: c.next_payment_due_date || '',
+        lastPaymentAmount: c.last_payment_amount != null ? Number(c.last_payment_amount) : null,
+        lastPaymentDate: c.last_payment_date || '',
+        isOverdue: Boolean(c.is_overdue)
+      });
     });
     student.forEach((s) => {
       if (!s?.account_id) return;
-      liabByAcc.set(s.account_id, { apr: s.interest_rate_percentage || 5.5, minPayment: s.minimum_payment_amount || 100 });
+      liabByAcc.set(s.account_id, {
+        apr: Number(s.interest_rate_percentage) || 5.5,
+        minPayment: Number(s.minimum_payment_amount) || 0,
+        statementBalance: s.last_statement_balance != null ? Number(s.last_statement_balance) : (Number(s.minimum_payment_amount) || null),
+        lastStatementDate: s.last_statement_issue_date || '',
+        nextPaymentDueDate: s.next_payment_due_date || '',
+        lastPaymentAmount: s.last_payment_amount != null ? Number(s.last_payment_amount) : null,
+        lastPaymentDate: s.last_payment_date || '',
+        isOverdue: Boolean(s.is_overdue),
+        originationPrincipal: Number(s.origination_principal_amount) || 0
+      });
     });
     mortgage.forEach((m) => {
       if (!m?.account_id) return;
-      liabByAcc.set(m.account_id, { apr: m.interest_rate?.percentage || 6.2, minPayment: m.last_payment_amount || 1200 });
+      const monthly = Number(m.next_monthly_payment ?? m.last_payment_amount) || 0;
+      liabByAcc.set(m.account_id, {
+        apr: Number(m.interest_rate?.percentage) || 6.2,
+        minPayment: monthly,
+        statementBalance: monthly || null,
+        lastStatementDate: '',
+        nextPaymentDueDate: m.next_payment_due_date || '',
+        lastPaymentAmount: m.last_payment_amount != null ? Number(m.last_payment_amount) : null,
+        lastPaymentDate: m.last_payment_date || '',
+        isOverdue: false,
+        originationPrincipal: Number(m.origination_principal_amount) || 0
+      });
     });
   }
 
-  // Track which investment accounts have detailed holdings so we don't double-count
-  const invAccountHasHoldings = new Set();
-  if (Array.isArray(holdingsData?.holdings) && holdingsData.holdings.length) {
-    const secMap = new Map((Array.isArray(holdingsData.securities) ? holdingsData.securities : []).map((s) => [s.security_id, s]));
-    for (const h of holdingsData.holdings) {
-      const sec = secMap.get(h.security_id);
-      const ticker = (sec?.ticker_symbol || sec?.name || 'SEC').toUpperCase().slice(0, 8);
-      const shares = Number(h.quantity) || 0;
-      const price = Number(h.institution_price || sec?.close_price) || 0;
-      if (shares <= 0 || price <= 0) continue;
-      invAccountHasHoldings.add(h.account_id);
-      const avgCost = h.cost_basis && shares > 0 ? Number(h.cost_basis) / shares : price;
-      const acc = accounts.find((a) => a.account_id === h.account_id);
-      const existing = next.holdings.find((x) => x.ticker === ticker && x.brokerage === instName);
-      if (existing) {
-        existing.shares = shares;
-        existing.price = Number(price.toFixed(2));
-        existing.avgCost = Number(avgCost.toFixed(2));
-      } else {
-        next.holdings.push({
-          id: `h-plaid-${h.account_id}-${ticker}`,
-          ticker,
-          name: sec?.name || ticker,
-          brokerage: instName,
-          accountType: acc?.name || 'Brokerage',
-          shares,
-          avgCost: Number(avgCost.toFixed(2)),
-          price: Number(price.toFixed(2)),
-          dayChangePct: 0,
-          divYield: 0
-        });
-      }
+  // Sum pending charges per account_id so we can project upcoming statement balances accurately
+  const pendingByAcc = new Map();
+  const txList = Array.isArray(txData?.transactions) ? txData.transactions : [];
+  for (const tx of txList) {
+    if (tx.pending && tx.account_id && Number(tx.amount) > 0) {
+      pendingByAcc.set(tx.account_id, (pendingByAcc.get(tx.account_id) || 0) + Number(tx.amount));
     }
   }
 
-  // Accounts -> Assets or Debts
+  // Accounts -> Credit Cards & Loans (keep ALL credit/loan accounts, even $0 balance!)
   for (const acc of accounts) {
     const bal = Number(acc.balances?.current ?? acc.balances?.available ?? 0);
     const extId = `plaid-acc-${acc.account_id}`;
     if (acc.type === 'credit' || acc.type === 'loan') {
       const liab = liabByAcc.get(acc.account_id);
+      const pendingAmt = Number((pendingByAcc.get(acc.account_id) || 0).toFixed(2));
+      const creditLimit = Number(acc.balances?.limit) || 0;
+      const debtType = classifyLoanType(acc);
       const existingD = next.debts.find((d) => d.externalId === extId);
+      const baseRecord = {
+        institution: instName,
+        accountId: acc.account_id,
+        mask: acc.mask || '',
+        balance: Math.abs(bal),
+        pendingAmount: pendingAmt,
+        creditLimit,
+        type: debtType,
+        apr: liab?.apr ?? (existingD?.apr || (acc.type === 'credit' ? 21.99 : 6.0)),
+        minPayment: liab?.minPayment || existingD?.minPayment || (Math.abs(bal) > 0 ? Math.max(25, Math.round(Math.abs(bal) * 0.025)) : 0),
+        statementBalance: liab?.statementBalance != null ? Math.abs(liab.statementBalance) : (existingD?.statementBalance ?? null),
+        lastStatementDate: liab?.lastStatementDate || existingD?.lastStatementDate || '',
+        nextPaymentDueDate: liab?.nextPaymentDueDate || existingD?.nextPaymentDueDate || '',
+        lastPaymentAmount: liab?.lastPaymentAmount ?? existingD?.lastPaymentAmount ?? null,
+        lastPaymentDate: liab?.lastPaymentDate || existingD?.lastPaymentDate || '',
+        isOverdue: Boolean(liab?.isOverdue),
+        originationPrincipal: liab?.originationPrincipal || existingD?.originationPrincipal || 0
+      };
       if (existingD) {
-        existingD.balance = Math.abs(bal);
-        if (liab) { existingD.apr = liab.apr; existingD.minPayment = liab.minPayment; }
-      } else if (Math.abs(bal) > 0) {
+        Object.assign(existingD, baseRecord);
+      } else {
         next.debts.push({
           id: `debt-${extId}`,
           externalId: extId,
-          name: `${instName} ${acc.name}`,
-          balance: Math.abs(bal),
-          apr: liab?.apr || (acc.type === 'credit' ? 21.99 : 6.0),
-          minPayment: liab?.minPayment || Math.max(25, Math.round(Math.abs(bal) * 0.025)),
-          type: acc.type === 'credit' ? 'Credit Card' : 'Loan'
+          name: `${instName} ${acc.name}`.trim(),
+          ...baseRecord
         });
       }
-    } else if (!invAccountHasHoldings.has(acc.account_id)) {
-      const assetType = acc.type === 'depository' ? 'Cash'
-        : /401k|ira|roth/i.test(acc.subtype || acc.name) ? 'Retirement' : 'Investments';
+    } else if (acc.type === 'depository') {
       const existingA = next.assets.find((a) => a.externalId === extId);
       if (existingA) {
         existingA.value = bal;
@@ -214,28 +238,29 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
         next.assets.push({
           id: `ast-${extId}`,
           externalId: extId,
-          name: `${instName} ${acc.name}`,
+          name: `${instName} ${acc.name}`.trim(),
           value: bal,
-          type: assetType,
-          expectedReturn: assetType === 'Cash' ? 4.0 : 7.5
+          type: 'Cash',
+          expectedReturn: 4.0
         });
       }
     }
   }
 
-  // Transactions
+  // Transactions (capture posted & pending with accountId for card-specific benefit/coupon auto-matching)
   let syncedTxCount = 0;
-  for (const tx of txData?.transactions || []) {
+  for (const tx of txList) {
     if (tx.pending) continue;
     const extTxId = `plaid-tx-${tx.transaction_id}`;
     if (next.transactions.some((t) => t.externalId === extTxId)) continue;
     const title = tx.merchant_name || tx.name || 'Transaction';
-    // Plaid convention: positive amount = outflow (expense), negative = inflow (income)
+    // Plaid convention: positive amount = outflow (expense), negative = inflow (income/credit)
     const isIncome = tx.amount < 0;
     const cat = isIncome ? 'Other' : autoCategorizeMerchant(title);
     next.transactions.push({
       id: `tx-${extTxId}`,
       externalId: extTxId,
+      accountId: tx.account_id || '',
       title,
       amount: Math.abs(tx.amount),
       type: isIncome ? 'income' : 'expense',
@@ -260,7 +285,7 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
       id: `conn-plaid-${item.itemId}`,
       institution: instName,
       provider: 'Plaid',
-      category: accounts.some((a) => a.type === 'investment') ? 'Brokerage' : 'Bank & Cards',
+      category: accounts.some((a) => a.type === 'loan') ? 'Cards & Loans' : 'Credit Cards',
       status: 'live',
       lastSync: `Synced ${nowLabel}`,
       accounts: accLabels
