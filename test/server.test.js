@@ -603,3 +603,73 @@ test('syncPlaidItemIntoState detects subscriptions & bills from Plaid /transacti
     delete process.env.PLAID_SECRET;
   }
 });
+
+test('syncPlaidItemIntoState detects multi-price Apple subs, retries recurring without account_ids, and tags checking accounts', async () => {
+  process.env.PLAID_CLIENT_ID = 'test-client';
+  process.env.PLAID_SECRET = 'test-secret';
+  let recCalls = 0;
+  const mockFetch = async (url, opts) => {
+    const u = String(url);
+    const body = opts?.body ? JSON.parse(opts.body) : {};
+    if (u.endsWith('/accounts/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          accounts: [
+            { account_id: 'chk-1', name: 'Total Checking', mask: '4321', type: 'depository', subtype: 'checking', balances: { current: 5420.50 } },
+            { account_id: 'cc-1', name: 'Sapphire Reserve', mask: '9012', type: 'credit', balances: { current: 800 } }
+          ]
+        })
+      };
+    }
+    if (u.endsWith('/transactions/get')) {
+      return {
+        ok: true,
+        json: async () => ({
+          transactions: [
+            { transaction_id: 'a1', account_id: 'cc-1', name: 'APPLE.COM/BILL', amount: 2.99, date: '2026-10-12', pending: false },
+            { transaction_id: 'a2', account_id: 'cc-1', name: 'APPLE.COM/BILL', amount: 2.99, date: '2026-11-12', pending: false },
+            { transaction_id: 'a3', account_id: 'cc-1', name: 'APPLE.COM/BILL', amount: 10.99, date: '2026-10-18', pending: false },
+            { transaction_id: 'a4', account_id: 'cc-1', name: 'APPLE.COM/BILL', amount: 10.99, date: '2026-11-18', pending: false },
+            { transaction_id: 'a5', account_id: 'cc-1', name: 'STARBUCKS #123', amount: 6.50, date: '2026-11-20', pending: false }
+          ]
+        })
+      };
+    }
+    if (u.endsWith('/transactions/recurring/get')) {
+      recCalls++;
+      // Simulate failure when account_ids is provided; succeed on fallback without account_ids
+      if (Array.isArray(body.account_ids)) {
+        return { ok: false, status: 400, json: async () => ({ error_message: 'invalid account_ids' }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          outflow_streams: [
+            { stream_id: 's-nf', account_id: 'cc-1', merchant_name: 'Netflix', frequency: 'MONTHLY', is_active: true, last_amount: { amount: 15.49 }, last_date: '2026-11-15', predicted_next_date: '2026-12-15' }
+          ]
+        })
+      };
+    }
+    return { ok: false, status: 400, json: async () => ({ error_message: 'unsupported' }) };
+  };
+
+  try {
+    const synced = await syncPlaidItemIntoState({}, { itemId: 'item-chase', accessToken: 'access-chase', institution: 'Chase' }, mockFetch);
+    assert.equal(recCalls, 2);
+    assert.ok(synced.state.lastSyncedAt);
+    const chk = synced.state.assets.find((a) => a.mask === '4321');
+    assert.equal(chk.type, 'Checking');
+    assert.equal(chk.value, 5420.5);
+
+    const recs = synced.state.recurring || [];
+    // Netflix from recurring fallback + BOTH $2.99 and $10.99 Apple.com/bill subs (Starbucks excluded)
+    assert.equal(recs.some((r) => r.name === 'Netflix' && r.amount === 15.49), true);
+    assert.equal(recs.some((r) => /apple/i.test(r.name) && r.amount === 2.99), true);
+    assert.equal(recs.some((r) => /apple/i.test(r.name) && r.amount === 10.99), true);
+    assert.equal(recs.some((r) => /starbucks/i.test(r.name)), false);
+  } finally {
+    delete process.env.PLAID_CLIENT_ID;
+    delete process.env.PLAID_SECRET;
+  }
+});

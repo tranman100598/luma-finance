@@ -119,26 +119,21 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
   let txList = [];
   try {
     const end = new Date().toISOString().slice(0, 10);
-    // Fetch 365 days so Annual, Semi-Annual, Quarterly & Monthly benefits all auto-detect exact usage
+    // Fetch 365 days (up to 4 pages / 2,000 txs) so monthly, quarterly & annual subscriptions are all captured
     const start = new Date(Date.now() - 365 * 86400 * 1000).toISOString().slice(0, 10);
-    const page1 = await plaidPost('/transactions/get', {
-      access_token: item.accessToken,
-      start_date: start,
-      end_date: end,
-      options: { count: 500, offset: 0 }
-    }, fetchImpl);
-    txList = Array.isArray(page1?.transactions) ? [...page1.transactions] : [];
-    const totalTx = Number(page1?.total_transactions) || txList.length;
-    if (totalTx > txList.length && txList.length > 0) {
-      try {
-        const page2 = await plaidPost('/transactions/get', {
-          access_token: item.accessToken,
-          start_date: start,
-          end_date: end,
-          options: { count: 500, offset: txList.length }
-        }, fetchImpl);
-        if (Array.isArray(page2?.transactions)) txList.push(...page2.transactions);
-      } catch { /* best-effort second page */ }
+    let offset = 0;
+    for (let page = 0; page < 4; page++) {
+      const resp = await plaidPost('/transactions/get', {
+        access_token: item.accessToken,
+        start_date: start,
+        end_date: end,
+        options: { count: 500, offset }
+      }, fetchImpl);
+      const batch = Array.isArray(resp?.transactions) ? resp.transactions : [];
+      txList.push(...batch);
+      const totalTx = Number(resp?.total_transactions) || txList.length;
+      if (batch.length === 0 || txList.length >= totalTx) break;
+      offset = txList.length;
     }
   } catch { /* non-transaction institution */ }
 
@@ -248,27 +243,40 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
       }
     } else if (acc.type === 'depository') {
       const existingA = next.assets.find((a) => a.externalId === extId);
+      const depSubtype = String(acc.subtype || 'checking').toLowerCase();
       if (existingA) {
         existingA.value = bal;
+        existingA.subtype = depSubtype;
+        existingA.mask = acc.mask || existingA.mask || '';
+        existingA.institution = instName;
       } else {
         next.assets.push({
           id: `ast-${extId}`,
           externalId: extId,
+          institution: instName,
+          mask: acc.mask || '',
+          subtype: depSubtype,
           name: `${instName} ${acc.name}`.trim(),
           value: bal,
-          type: 'Cash',
-          expectedReturn: 4.0
+          type: depSubtype === 'savings' ? 'Savings' : 'Checking',
+          expectedReturn: depSubtype === 'savings' ? 4.0 : 0.1
         });
       }
     }
   }
 
-  // Transactions (capture posted & pending with accountId for card-specific benefit/coupon auto-matching)
+  // Transactions (capture posted & raw descriptor + Plaid personal_finance_category for deep subscription scanning)
   let syncedTxCount = 0;
   for (const tx of txList) {
     if (tx.pending) continue;
     const extTxId = `plaid-tx-${tx.transaction_id}`;
-    if (next.transactions.some((t) => t.externalId === extTxId)) continue;
+    const pfcDetailed = tx.personal_finance_category?.detailed || tx.personal_finance_category?.primary || '';
+    const existingTx = next.transactions.find((t) => t.externalId === extTxId);
+    if (existingTx) {
+      if (!existingTx.rawName && tx.name) existingTx.rawName = tx.name;
+      if (!existingTx.pfc && pfcDetailed) existingTx.pfc = pfcDetailed;
+      continue;
+    }
     const title = tx.merchant_name || tx.name || 'Transaction';
     // Plaid convention: positive amount = outflow (expense), negative = inflow (income/credit)
     const isIncome = tx.amount < 0;
@@ -278,6 +286,8 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
       externalId: extTxId,
       accountId: tx.account_id || '',
       title,
+      rawName: tx.name || '',
+      pfc: pfcDetailed,
       amount: Math.abs(tx.amount),
       type: isIncome ? 'income' : 'expense',
       category: cat,
@@ -288,128 +298,74 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
     syncedTxCount++;
   }
 
-  // Recurring bills & subscriptions via Plaid /transactions/recurring/get + local cadence detection
+  // Recurring bills & subscriptions via Plaid /transactions/recurring/get + smart multi-price cadence detector
   next.recurring = Array.isArray(next.recurring) ? next.recurring : [];
   const accNameById = new Map(accounts.map((a) => [a.account_id, `${instName} ${a.name}${a.mask ? ` ••${a.mask}` : ''}`.trim()]));
 
-  const classifyRecurring = (rawName) => {
-    const t = String(rawName || '').toLowerCase();
-    if (/rent|apartment|apt|property|realty|bilt|lease|avalon|equity res|greystar|camden/.test(t)) return { kind: 'bill', category: 'Rent / Apartment' };
-    if (/geico|progressive|state farm|allstate|liberty mutual|usaa|farmers|nationwide|root ins|lemonade|aaa ins|insurance/.test(t)) return { kind: 'bill', category: 'Car Insurance' };
-    if (/electric|power|water|gas|pg&e|pge|coned|duke energy|sce|ladwp|sewer|trash|utility|utilities/.test(t)) return { kind: 'bill', category: 'Utilities' };
-    if (/verizon|t-mobile|tmobile|at&t|att|mint mobile|visible|comcast|xfinity|spectrum|cox|frontier|starlink|google fiber|internet/.test(t)) return { kind: 'bill', category: 'Phone & Internet' };
-    if (/netflix|spotify|hulu|disney|peacock|paramount|max\.com|hbo|apple tv|youtube|audible|sirius|crunchyroll|espn|tidal/.test(t)) return { kind: 'subscription', category: 'Streaming' };
-    if (/openai|chatgpt|claude|anthropic|cursor|github|adobe|microsoft 365|icloud|apple\.com\/bill|google one|dropbox|notion|1password|dashlane|figma|canva|linkedin/.test(t)) return { kind: 'subscription', category: 'Software & AI' };
-    if (/equinox|planet fitness|la fitness|24 hour|ymca|peloton|classpass|orangetheory|soulcycle|barry|gym|fitness/.test(t)) return { kind: 'subscription', category: 'Gym & Fitness' };
-    if (/amazon prime|walmart\+|walmart plus|costco|uber one|dashpass|doordash|instacart|clearme|oura|nytimes|wsj|washington post|patreon|substack/.test(t)) return { kind: 'subscription', category: 'Membership' };
-    return { kind: 'subscription', category: 'Subscription' };
-  };
-
-  const mapPlaidFreq = (f) => {
-    const s = String(f || '').toUpperCase();
-    if (s === 'WEEKLY') return 'weekly';
-    if (s === 'BIWEEKLY') return 'biweekly';
-    if (s === 'ANNUALLY' || s === 'YEARLY') return 'annual';
-    if (s === 'SEMI_ANNUAL') return 'semiannual';
-    return 'monthly';
-  };
-
-  const isIgnoredTransfer = (title) => /payment\s*thank|autopay|online\s*payment|ach\s*payment|credit\s*crd|electronic\s*payment|transfer|zelle|venmo|atm\s*withdraw/i.test(String(title || ''));
-
   // 1. Official Plaid Recurring Transactions ML endpoint
+  // Only pass eligible credit/depository account_ids first; if Plaid rejects account_ids, retry without it
+  let recData = null;
+  const eligibleIds = accounts.filter((a) => a.type === 'credit' || a.type === 'depository').map((a) => a.account_id).filter(Boolean);
   try {
-    const recData = await plaidPost('/transactions/recurring/get', {
+    recData = await plaidPost('/transactions/recurring/get', {
       access_token: item.accessToken,
-      account_ids: accounts.map((a) => a.account_id).filter(Boolean)
+      ...(eligibleIds.length ? { account_ids: eligibleIds } : {})
     }, fetchImpl);
-    const streams = Array.isArray(recData?.outflow_streams) ? recData.outflow_streams : [];
-    for (const st of streams) {
-      if (st.is_active === false) continue;
-      const title = String(st.merchant_name || st.description || '').trim();
-      if (!title || isIgnoredTransfer(title)) continue;
-      const amt = Math.abs(Number(st.last_amount?.amount ?? st.average_amount?.amount) || 0);
-      if (amt <= 0) continue;
-      const extKey = `plaid-stream-${st.stream_id}`;
-      const cls = classifyRecurring(title);
-      const existingR = next.recurring.find((r) => r.externalId === extKey || r.name.toLowerCase() === title.toLowerCase());
-      const patch = {
-        amount: Number(amt.toFixed(2)),
-        frequency: mapPlaidFreq(st.frequency),
-        nextDueDate: st.predicted_next_date || existingR?.nextDueDate || '',
-        lastDate: st.last_date || existingR?.lastDate || '',
-        source: 'Plaid',
-        accountName: accNameById.get(st.account_id) || instName
-      };
-      if (existingR) {
-        Object.assign(existingR, patch);
-      } else {
-        next.recurring.push({
-          id: `rec-${st.stream_id || Math.random().toString(36).slice(2, 9)}`,
-          externalId: extKey,
-          name: title,
-          kind: cls.kind,
-          category: cls.category,
-          status: 'active',
-          ...patch
-        });
-      }
-    }
-  } catch { /* institution or product may not have mature recurring streams yet */ }
+  } catch {
+    try {
+      recData = await plaidPost('/transactions/recurring/get', { access_token: item.accessToken }, fetchImpl);
+    } catch { /* institution or product may not have mature recurring streams yet */ }
+  }
 
-  // 2. Local smart subscription detector fallback from synced transactions
-  const txGroups = new Map();
-  for (const tx of next.transactions) {
-    if (tx.type !== 'expense' || !tx.title || isIgnoredTransfer(tx.title)) continue;
-    const norm = tx.title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 3).join(' ');
-    if (norm.length < 3) continue;
-    if (!txGroups.has(norm)) txGroups.set(norm, []);
-    txGroups.get(norm).push(tx);
-  }
-  const knownSubRe = /netflix|spotify|hulu|disney|peacock|paramount|max\.com|hbo|youtube|apple\.com\/bill|icloud|openai|chatgpt|claude|cursor|adobe|microsoft 365|google one|dropbox|notion|1password|amazon prime|walmart\+|walmart plus|uber one|dashpass|instacart|equinox|planet fitness|peloton|nytimes|wsj|audible|sirius|geico|progressive|state farm|allstate|t-mobile|verizon|at&t|xfinity|spectrum|comcast/i;
-  for (const [, list] of txGroups) {
-    const sorted = [...list].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-    const latest = sorted[sorted.length - 1];
-    const isKnown = knownSubRe.test(latest.title);
-    let looksMonthly = false;
-    if (sorted.length >= 2) {
-      const prev = sorted[sorted.length - 2];
-      const gap = Math.round((new Date(latest.date) - new Date(prev.date)) / 86400000);
-      const amtDiff = Math.abs(latest.amount - prev.amount) / Math.max(1, prev.amount);
-      if (gap >= 24 && gap <= 37 && amtDiff <= 0.20) looksMonthly = true;
-    }
-    if (!isKnown && !looksMonthly) continue;
-    const already = next.recurring.some((r) => r.name.toLowerCase().includes(latest.title.toLowerCase().slice(0, 10)) || latest.title.toLowerCase().includes(r.name.toLowerCase().slice(0, 10)));
-    if (already) continue;
-    const cls = classifyRecurring(latest.title);
-    let predicted = '';
-    if (latest.date && /^\d{4}-\d{2}-\d{2}$/.test(latest.date)) {
-      const dt = new Date(`${latest.date}T12:00:00Z`);
-      dt.setUTCMonth(dt.getUTCMonth() + 1);
-      predicted = dt.toISOString().slice(0, 10);
-    }
-    next.recurring.push({
-      id: `rec-auto-${Math.random().toString(36).slice(2, 9)}`,
-      externalId: `auto-${latest.title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20)}`,
-      name: latest.title,
-      amount: Number((Number(latest.amount) || 0).toFixed(2)),
-      frequency: 'monthly',
-      kind: cls.kind,
-      category: cls.category,
-      nextDueDate: predicted,
-      lastDate: latest.date || '',
+  const streams = Array.isArray(recData?.outflow_streams) ? recData.outflow_streams : [];
+  for (const st of streams) {
+    if (st.is_active === false || String(st.status || '').toUpperCase() === 'TOMBSTONED') continue;
+    const title = String(st.merchant_name || st.description || '').trim();
+    if (!title || isIgnoredRecurringMerchant(title, '')) continue;
+    const amt = Math.abs(Number(st.last_amount?.amount ?? st.average_amount?.amount) || 0);
+    if (amt <= 0) continue;
+    const extKey = `plaid-stream-${st.stream_id}`;
+    const pfc = st.personal_finance_category?.detailed || st.personal_finance_category?.primary || '';
+    const cls = classifyRecurringMerchant(`${title} ${st.description || ''}`, pfc);
+    const existingR = next.recurring.find((r) =>
+      r.externalId === extKey ||
+      (normalizeMerchantKey(r.name) === normalizeMerchantKey(title) && amountsMatch(r.amount, amt))
+    );
+    const patch = {
+      amount: Number(amt.toFixed(2)),
+      frequency: mapPlaidFrequency(st.frequency),
+      nextDueDate: st.predicted_next_date || existingR?.nextDueDate || '',
+      lastDate: st.last_date || existingR?.lastDate || '',
       source: 'Plaid',
-      accountName: accNameById.get(latest.accountId) || latest.note || instName,
-      status: 'active'
-    });
+      accountName: accNameById.get(st.account_id) || instName
+    };
+    if (existingR) {
+      Object.assign(existingR, patch);
+    } else {
+      next.recurring.push({
+        id: `rec-${st.stream_id || Math.random().toString(36).slice(2, 9)}`,
+        externalId: extKey,
+        name: title,
+        kind: cls.kind,
+        category: cls.category,
+        status: 'active',
+        ...patch
+      });
+    }
   }
+
+  // 2. Smart local subscription & bill detector over all synced transactions (handles Apple/Google multi-tier subs, annual subs, PFC categories, and cadence)
+  detectRecurringFromTransactions(next, accNameById, instName);
 
   // Upsert connection record
+  const nowIso = new Date().toISOString();
   const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const accLabels = accounts.map((a) => `${a.name}${a.mask ? ` (••${a.mask})` : ''}`);
   const existingConn = next.connections.find((c) => c.institution === instName && c.provider === 'Plaid');
   if (existingConn) {
     existingConn.accounts = accLabels;
     existingConn.lastSync = `Synced ${nowLabel}`;
+    existingConn.lastSyncedAt = nowIso;
     existingConn.status = 'live';
   } else {
     next.connections.push({
@@ -419,9 +375,229 @@ export async function syncPlaidItemIntoState(state, item, fetchImpl = fetch) {
       category: accounts.some((a) => a.type === 'loan') ? 'Cards & Loans' : 'Credit Cards',
       status: 'live',
       lastSync: `Synced ${nowLabel}`,
+      lastSyncedAt: nowIso,
       accounts: accLabels
     });
   }
+  next.lastSyncedAt = nowIso;
 
-  return { state: next, syncedAccounts: accounts.length, syncedTransactions: syncedTxCount };
+  return {
+    state: next,
+    syncedAccounts: accounts.length,
+    syncedTransactions: syncedTxCount,
+    detectedRecurring: next.recurring.filter((r) => r.source === 'Plaid' && r.status !== 'cancelled').length
+  };
+}
+
+function normalizeMerchantKey(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/\b(inc|llc|corp|co|ltd|com|bill|billing|recur|recurring|subscr|subscription|autopay|payment|pmt|usa|us)\b/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, 3)
+    .join(' ');
+}
+
+function amountsMatch(a, b) {
+  const x = Math.abs(Number(a) || 0);
+  const y = Math.abs(Number(b) || 0);
+  if (x === 0 || y === 0) return false;
+  const diff = Math.abs(x - y);
+  return diff <= 1.75 || (diff / Math.max(x, y)) <= 0.16;
+}
+
+function mapPlaidFrequency(f) {
+  const s = String(f || '').toUpperCase();
+  if (s === 'WEEKLY') return 'weekly';
+  if (s === 'BIWEEKLY') return 'biweekly';
+  if (s === 'QUARTERLY') return 'quarterly';
+  if (s === 'SEMI_ANNUAL' || s === 'SEMIANNUAL') return 'semiannual';
+  if (s === 'ANNUALLY' || s === 'YEARLY') return 'annual';
+  return 'monthly';
+}
+
+function isIgnoredRecurringMerchant(title, rawName = '') {
+  const text = `${title || ''} ${rawName || ''}`.toLowerCase();
+  if (/payment\s*thank|online\s*payment|ach\s*payment|credit\s*crd|electronic\s*payment|autopay\s*pymt|transfer|zelle|venmo|cash\s*app|atm\s*withdraw|wire\s*transfer|interest\s*charge|late\s*fee|balance\s*transfer/.test(text)) {
+    return true;
+  }
+  return false;
+}
+
+const KNOWN_SUBSCRIPTION_RE = /netflix|spotify|hulu|disney\+|disney plus|disneyplus|peacock|paramount|max\.com|hbo|apple tv|apple music|apple one|apple\.com\/bill|apple services|icloud|youtube|audible|kindle|siriusxm|sirius|pandora|tidal|crunchyroll|espn\+|espn plus|fubo|sling|directv|openai|chatgpt|claude|anthropic|cursor|github|vercel|render\.com|netlify|heroku|digitalocean|adobe|microsoft 365|msft \*|google one|google storage|google play|dropbox|notion|1password|bitwarden|lastpass|dashlane|figma|canva|linkedin|grammarly|zoom\.us|slack|linear|amazon prime|amzn prime|prime video|walmart\+|walmart plus|costco|sam'?s club|uber one|uber pass|dashpass|instacart|shipt|clearme|clear\+|oura|whoop|strava|peloton|equinox|planet fitness|la fitness|24 hour fitness|anytime fitness|crunch fitness|lifetime fitness|ymca|classpass|orangetheory|soulcycle|headspace|calm\.com|duolingo|nytimes|new york times|wsj|wall street journal|washington post|the athletic|economist|bloomberg|patreon|substack|onlyfans|discord|twitch|playstation|psn|xbox|nintendo|ea play|chewy|hellofresh|factor75|blue apron|ipsy|hims|hers|curology|nordvpn|expressvpn|surfshark|proton|ring\.com|simplisafe|adt|backblaze|geico|progressive|state farm|allstate|liberty mutual|usaa|farmers ins|nationwide|root ins|lemonade|metlife|travelers|t-mobile|tmobile|verizon|at&t|att\*|mint mobile|visible|google fi|xfinity|comcast|spectrum|cox comm|frontier|starlink|google fiber|optimum|centurylink|bilt rent|avalon|greystar|camden|equity res/i;
+
+const DESCRIPTOR_SUB_RE = /\b(subscr|subscription|recurring|membership|monthly plan|annual plan|auto.?renew|insurance|wireless|internet|broadband)\b/i;
+
+const RECURRING_PFC_RE = /^(RENT_AND_UTILITIES_(RENT|INTERNET_AND_CABLE|TELEPHONE|GAS_AND_ELECTRICITY|WATER|SEWAGE_AND_WASTE_MANAGEMENT)|ENTERTAINMENT_TV_AND_MOVIES|GENERAL_SERVICES_INSURANCE)$/i;
+
+const ONE_TIME_RETAIL_RE = /\b(starbucks|dunkin|mcdonald|chipotle|chick-fil-a|sweetgreen|panera|subway|taco bell|wendy|burger king|in-n-out|panda express|trader joe|whole foods|kroger|safeway|publix|aldi|wegmans|ralphs|vons|target|walmart(?!\+| plus)|home depot|lowe'?s|cvs|walgreens|rite aid|shell|chevron|exxon|mobil|bp |arco|76 |valero|7-eleven|wawa|circle k|amzn mktp|amazon mktp|amazon\.com(?!\*prime)|lyft(?! pink)|uber\s*\*?\s*trip|uber eats|doordash(?!.*dashpass)|grubhub|postmates|airline|delta|united|american air|southwest|airbnb|marriott|hilton|hyatt)\b/i;
+
+function classifyRecurringMerchant(rawText, pfc = '') {
+  const t = String(rawText || '').toLowerCase();
+  const p = String(pfc || '').toUpperCase();
+  if (/rent|apartment|apt|property|realty|bilt|lease|avalon|equity res|greystar|camden/.test(t) || p === 'RENT_AND_UTILITIES_RENT') {
+    return { kind: 'bill', category: 'Rent / Apartment' };
+  }
+  if (/geico|progressive|state farm|allstate|liberty mutual|usaa|farmers|nationwide|root ins|lemonade|metlife|travelers|aaa ins|insurance/.test(t) || p === 'GENERAL_SERVICES_INSURANCE') {
+    return { kind: 'bill', category: 'Car Insurance' };
+  }
+  if (/electric|power|water|gas|pg&e|pge|coned|duke energy|sce|ladwp|sewer|trash|utility|utilities/.test(t) || /^RENT_AND_UTILITIES_(GAS|WATER|SEWAGE)/.test(p)) {
+    return { kind: 'bill', category: 'Utilities' };
+  }
+  if (/verizon|t-mobile|tmobile|at&t|att\*|mint mobile|visible|google fi|comcast|xfinity|spectrum|cox|frontier|starlink|google fiber|optimum|centurylink|wireless|internet|broadband/.test(t) || /^RENT_AND_UTILITIES_(INTERNET|TELEPHONE)/.test(p)) {
+    return { kind: 'bill', category: 'Phone & Internet' };
+  }
+  if (/netflix|spotify|hulu|disney|peacock|paramount|max\.com|hbo|apple tv|apple music|youtube|audible|sirius|pandora|tidal|crunchyroll|espn|fubo|sling|directv|twitch/.test(t) || p === 'ENTERTAINMENT_TV_AND_MOVIES') {
+    return { kind: 'subscription', category: 'Streaming' };
+  }
+  if (/openai|chatgpt|claude|anthropic|cursor|github|vercel|render|netlify|heroku|digitalocean|adobe|microsoft|msft|icloud|apple\.com\/bill|apple services|apple one|google one|google storage|google play|dropbox|notion|1password|bitwarden|lastpass|dashlane|figma|canva|linkedin|grammarly|zoom|slack|linear|discord|nordvpn|expressvpn|surfshark|proton|backblaze/.test(t)) {
+    return { kind: 'subscription', category: 'Software & AI' };
+  }
+  if (/equinox|planet fitness|la fitness|24 hour|anytime fitness|crunch fitness|lifetime|ymca|peloton|classpass|orangetheory|soulcycle|barry|whoop|oura|strava|headspace|calm|gym|fitness/.test(t)) {
+    return { kind: 'subscription', category: 'Gym & Fitness' };
+  }
+  if (/amazon prime|amzn prime|prime video|walmart\+|walmart plus|costco|sam'?s club|uber one|uber pass|dashpass|instacart|shipt|clearme|clear\+|nytimes|new york times|wsj|washington post|the athletic|economist|bloomberg|patreon|substack|playstation|psn|xbox|nintendo|ea play|chewy|hellofresh|factor|blue apron|ring|simplisafe|adt|membership/.test(t)) {
+    return { kind: 'subscription', category: 'Membership' };
+  }
+  return { kind: 'subscription', category: 'Subscription' };
+}
+
+function predictNextDateFromFreq(isoDate, frequency) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+  const dt = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return '';
+  const today = new Date();
+  let guard = 0;
+  while (dt.getTime() < today.getTime() - 86400000 && guard < 24) {
+    if (frequency === 'weekly') dt.setUTCDate(dt.getUTCDate() + 7);
+    else if (frequency === 'biweekly') dt.setUTCDate(dt.getUTCDate() + 14);
+    else if (frequency === 'quarterly') dt.setUTCMonth(dt.getUTCMonth() + 3);
+    else if (frequency === 'semiannual') dt.setUTCMonth(dt.getUTCMonth() + 6);
+    else if (frequency === 'annual') dt.setUTCFullYear(dt.getUTCFullYear() + 1);
+    else dt.setUTCMonth(dt.getUTCMonth() + 1);
+    guard++;
+  }
+  if (guard === 0) {
+    if (frequency === 'weekly') dt.setUTCDate(dt.getUTCDate() + 7);
+    else if (frequency === 'biweekly') dt.setUTCDate(dt.getUTCDate() + 14);
+    else if (frequency === 'quarterly') dt.setUTCMonth(dt.getUTCMonth() + 3);
+    else if (frequency === 'semiannual') dt.setUTCMonth(dt.getUTCMonth() + 6);
+    else if (frequency === 'annual') dt.setUTCFullYear(dt.getUTCFullYear() + 1);
+    else dt.setUTCMonth(dt.getUTCMonth() + 1);
+  }
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Smart multi-price & multi-cadence recurring bill/subscription detector over synced transactions.
+ * Handles multi-tier billing platforms (e.g., Apple.com/bill $2.99 + $10.99), annual/quarterly/monthly
+ * schedules, known subscription merchants, raw statement descriptors, and Plaid personal_finance_category.
+ */
+export function detectRecurringFromTransactions(next, accNameById = new Map(), fallbackInstName = '') {
+  next.recurring = Array.isArray(next.recurring) ? next.recurring : [];
+  const txs = Array.isArray(next.transactions) ? next.transactions : [];
+  if (!txs.length) return 0;
+
+  // Build (merchantKey -> price clusters) so multiple Apple/Google/Amazon subscriptions don't collide
+  const merchantClusters = new Map();
+  for (const tx of txs) {
+    if (tx.type !== 'expense' || !tx.title || Number(tx.amount) <= 0) continue;
+    if (isIgnoredRecurringMerchant(tx.title, tx.rawName)) continue;
+    const key = normalizeMerchantKey(tx.title) || normalizeMerchantKey(tx.rawName);
+    if (key.length < 2) continue;
+    if (!merchantClusters.has(key)) merchantClusters.set(key, []);
+    const clusters = merchantClusters.get(key);
+    let bucket = clusters.find((c) => amountsMatch(c.refAmount, tx.amount));
+    if (!bucket) {
+      bucket = { refAmount: Number(tx.amount), items: [] };
+      clusters.push(bucket);
+    }
+    bucket.items.push(tx);
+  }
+
+  let addedCount = 0;
+  const nowMs = Date.now();
+
+  for (const [merchantKey, clusters] of merchantClusters) {
+    for (const cluster of clusters) {
+      const sorted = [...cluster.items].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      const latest = sorted[sorted.length - 1];
+      const combinedText = `${latest.title || ''} ${latest.rawName || ''}`.trim();
+      const pfc = String(latest.pfc || '');
+
+      const isKnownSub = KNOWN_SUBSCRIPTION_RE.test(combinedText);
+      const hasSubDesc = DESCRIPTOR_SUB_RE.test(combinedText);
+      const hasRecPfc = RECURRING_PFC_RE.test(pfc);
+      const isOneTimeRetail = !isKnownSub && !hasSubDesc && ONE_TIME_RETAIL_RE.test(combinedText);
+
+      // Detect cadence across consecutive pairs in this price cluster
+      let detectedFreq = null;
+      if (sorted.length >= 2) {
+        for (let idx = sorted.length - 1; idx >= 1; idx--) {
+          const curDt = new Date(`${sorted[idx].date}T12:00:00Z`).getTime();
+          const prevDt = new Date(`${sorted[idx - 1].date}T12:00:00Z`).getTime();
+          if (Number.isNaN(curDt) || Number.isNaN(prevDt)) continue;
+          const gap = Math.round((curDt - prevDt) / 86400000);
+          if (gap >= 22 && gap <= 40) { detectedFreq = 'monthly'; break; }
+          if (gap >= 12 && gap <= 16) { detectedFreq = 'biweekly'; break; }
+          if (gap >= 5 && gap <= 9 && !isOneTimeRetail) { detectedFreq = 'weekly'; break; }
+          if (gap >= 80 && gap <= 105) { detectedFreq = 'quarterly'; break; }
+          if (gap >= 170 && gap <= 200) { detectedFreq = 'semiannual'; break; }
+          if (gap >= 340 && gap <= 395) { detectedFreq = 'annual'; break; }
+        }
+      }
+
+      // Skip one-time retail (Starbucks, Uber rides, Target, gas stations) unless truly recurring 3+ times at matching price
+      if (isOneTimeRetail && (!detectedFreq || sorted.length < 3)) continue;
+
+      // Single-occurrence charges are only kept if recent & clearly a known subscription, descriptor, or recurring PFC
+      const latestMs = latest.date ? new Date(`${latest.date}T12:00:00Z`).getTime() : NaN;
+      const daysAgo = Number.isNaN(latestMs) ? 999 : Math.round((nowMs - latestMs) / 86400000);
+      const isRecentSingle = daysAgo <= 95 && (isKnownSub || hasSubDesc || hasRecPfc);
+      const isAnnualSingle = daysAgo <= 370 && /annual|yearly|amazon prime|costco|sam'?s club|clearme|oura|1password|dropbox|microsoft 365/i.test(combinedText) && Number(latest.amount) >= 40;
+
+      if (!detectedFreq && !isRecentSingle && !isAnnualSingle) continue;
+
+      const freq = detectedFreq || (isAnnualSingle ? 'annual' : 'monthly');
+      const amt = Number((Number(latest.amount) || 0).toFixed(2));
+
+      // Deduplicate by merchant + similar price so multiple Apple/Google subscriptions coexist cleanly
+      const existing = next.recurring.find((r) => {
+        const rKey = normalizeMerchantKey(r.name);
+        const sameName = rKey === merchantKey || (rKey.length >= 5 && merchantKey.length >= 5 && (rKey.includes(merchantKey) || merchantKey.includes(rKey)));
+        return sameName && amountsMatch(r.amount, amt);
+      });
+      if (existing) {
+        if (latest.date && (!existing.lastDate || latest.date > existing.lastDate)) {
+          existing.lastDate = latest.date;
+          existing.amount = amt;
+          if (!existing.nextDueDate) existing.nextDueDate = predictNextDateFromFreq(latest.date, existing.frequency || freq);
+        }
+        continue;
+      }
+
+      const cls = classifyRecurringMerchant(combinedText, pfc);
+      // Differentiate display name if multiple price tiers exist on same merchant (e.g., Apple.com/bill)
+      const labelName = clusters.length > 1 ? `${latest.title} ($${amt.toFixed(2)})` : latest.title;
+      next.recurring.push({
+        id: `rec-auto-${Math.random().toString(36).slice(2, 9)}`,
+        externalId: `auto-${merchantKey.replace(/\s+/g, '-')}-${Math.round(amt)}`,
+        name: labelName,
+        amount: amt,
+        frequency: freq,
+        kind: cls.kind,
+        category: cls.category,
+        nextDueDate: predictNextDateFromFreq(latest.date, freq),
+        lastDate: latest.date || '',
+        source: 'Plaid',
+        accountName: accNameById.get(latest.accountId) || latest.note || fallbackInstName,
+        status: 'active'
+      });
+      addedCount++;
+    }
+  }
+  return addedCount;
 }

@@ -19,6 +19,7 @@ import {
 import { claimSetupToken, fetchSimpleFINAccounts, mergeSimpleFINIntoState } from './services/simplefin.js';
 import {
   createPlaidLinkToken,
+  detectRecurringFromTransactions,
   exchangePlaidPublicToken,
   isPlaidConfigured,
   removePlaidItem,
@@ -380,19 +381,33 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
       let currentState = vault.getState(uid) || {};
       const secrets = vault.getSecrets(uid);
       let totalAccounts = 0, totalTx = 0;
+      const warnings = [];
 
       for (const sf of secrets.simplefinAccessUrls) {
-        const merged = mergeSimpleFINIntoState(currentState, await fetchSimpleFINAccounts(sf.accessUrl, 30, fetchImpl));
-        currentState = merged.state;
-        totalAccounts += merged.syncedAccounts;
-        totalTx += merged.syncedTransactions;
+        try {
+          const merged = mergeSimpleFINIntoState(currentState, await fetchSimpleFINAccounts(sf.accessUrl, 30, fetchImpl));
+          currentState = merged.state;
+          totalAccounts += merged.syncedAccounts;
+          totalTx += merged.syncedTransactions;
+        } catch (err) {
+          warnings.push(`SimpleFIN: ${err.message || 'sync failed'}`);
+        }
       }
       for (const item of secrets.plaidItems) {
-        const synced = await syncPlaidItemIntoState(currentState, item, fetchImpl);
-        currentState = synced.state;
-        totalAccounts += synced.syncedAccounts;
-        totalTx += synced.syncedTransactions;
+        try {
+          const synced = await syncPlaidItemIntoState(currentState, item, fetchImpl);
+          currentState = synced.state;
+          totalAccounts += synced.syncedAccounts;
+          totalTx += synced.syncedTransactions;
+        } catch (err) {
+          warnings.push(`${item.institution || 'Plaid'}: ${err.message || 're-link may be required'}`);
+        }
       }
+      if (secrets.plaidItems.length > 0 && totalAccounts === 0 && warnings.length > 0) {
+        return res.status(502).json({ error: warnings[0], warnings });
+      }
+      // Run cross-card subscription detection across all synced transactions
+      detectRecurringFromTransactions(currentState);
       if (Array.isArray(currentState.holdings) && currentState.holdings.length > 0) {
         const quotes = await fetchQuotes(currentState.holdings.map((h) => h.ticker), fetchImpl);
         currentState.holdings.forEach((h) => {
@@ -404,11 +419,32 @@ export function createApp({ vault = new EncryptedVault(), fetchImpl = fetch } = 
         });
       }
 
+      const nowIso = new Date().toISOString();
+      currentState.lastSyncedAt = nowIso;
       vault.saveState(currentState, uid);
-      res.json({ ok: true, syncedAccounts: totalAccounts, syncedTransactions: totalTx, state: currentState });
+      const detectedRecurring = (currentState.recurring || []).filter((r) => r.source === 'Plaid' && r.status !== 'cancelled').length;
+      res.json({
+        ok: true,
+        syncedAccounts: totalAccounts,
+        syncedTransactions: totalTx,
+        detectedRecurring,
+        lastSyncedAt: nowIso,
+        warnings,
+        state: currentState
+      });
     } catch (err) {
       res.status(502).json({ error: err.message || 'Sync failed' });
     }
+  });
+
+  // Instant re-scan of already-synced transactions for subscriptions (zero Plaid API calls, no cooldown)
+  app.post('/api/recurring/rescan', requireAuth, (req, res) => {
+    const uid = req.user.uid;
+    const currentState = vault.getState(uid) || {};
+    const added = detectRecurringFromTransactions(currentState);
+    vault.saveState(currentState, uid);
+    const totalDetected = (currentState.recurring || []).filter((r) => r.source === 'Plaid' && r.status !== 'cancelled').length;
+    res.json({ ok: true, added, totalDetected, state: currentState });
   });
 
   app.post('/api/import/parse', requireAuth, (req, res) => {
