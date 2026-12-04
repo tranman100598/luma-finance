@@ -177,19 +177,20 @@
     }
 
     /* Main Column */
-    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
-    .main-wrap { width: 100%; max-width: 1140px; margin: 0 auto; padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 20px; }
+    .main-col { flex: 1; min-width: 0; width: 100%; max-width: 100%; display: flex; flex-direction: column; padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+    .main-wrap { width: 100%; max-width: 1140px; min-width: 0; margin: 0 auto; padding: 16px 14px 24px; display: flex; flex-direction: column; gap: 18px; }
     @media (min-width: 768px) { .main-wrap { padding: 26px 28px 32px; gap: 24px; } }
     @media (min-width: 1120px) { .main-wrap { padding: 30px 36px 40px; } }
 
     /* Mobile Header & Floating Dock */
     .mobile-header {
       position: sticky; top: 0; z-index: 20;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
       background: var(--dock-bg);
       backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--line);
+      width: 100%; max-width: 100%;
     }
     .mobile-dock {
       position: fixed; left: 12px; right: 12px;
@@ -222,6 +223,7 @@
       border: 1px solid var(--line);
       border-radius: 22px;
       box-shadow: var(--shadow-sm);
+      width: 100%; max-width: 100%; min-width: 0;
     }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -290,48 +292,61 @@
     .lbl { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
 
     /* Grids */
-    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: 100%; min-width: 0; }
     @media (min-width: 1024px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
+    .kpi-grid > *, .two-col > *, .grid-2 > *, .grid-3 > * { min-width: 0; max-width: 100%; }
 
     .kpi-card {
-      padding: 18px; border-radius: 22px; background: var(--surface);
+      padding: 15px; border-radius: 20px; background: var(--surface);
       border: 1px solid var(--line); box-shadow: var(--shadow-sm);
       text-align: left; cursor: pointer; font-family: inherit; color: var(--ink);
       transition: transform 0.16s ease, box-shadow 0.16s ease;
       display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+      width: 100%; min-width: 0;
     }
+    @media (min-width: 640px) { .kpi-card { padding: 18px; border-radius: 22px; } }
     .kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-    .kpi-val { font-size: clamp(22px, 3vw, 28px); font-weight: 800; line-height: 1.1; }
+    .kpi-val { font-size: clamp(20px, 5vw, 28px); font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
 
-    .two-col { display: grid; grid-template-columns: 1fr; gap: 16px; }
-    @media (min-width: 900px) { .two-col { grid-template-columns: repeat(2, 1fr); gap: 20px; } }
+    .two-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; min-width: 0; }
+    @media (min-width: 900px) { .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
 
     /* ============================================================
        SIGNATURE COMPONENT 1: PHYSICAL CREDIT CARD & LOAN WALLET
        ============================================================ */
     .wallet-strip {
-      display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 12px;
-      scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
-      scrollbar-width: thin;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      width: 100%;
+      min-width: 0;
+    }
+    @media (min-width: 640px) {
+      .wallet-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1080px) {
+      .wallet-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     .wallet-card {
       position: relative; overflow: hidden;
-      flex: 0 0 296px; min-height: 176px; scroll-snap-align: start;
-      border-radius: 22px; padding: 18px 20px;
-      display: flex; flex-direction: column; justify-content: space-between;
+      width: 100%; max-width: 100%; min-width: 0; min-height: 172px;
+      border-radius: 22px; padding: 18px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
       box-shadow: var(--shadow-card);
       transition: transform 0.2s cubic-bezier(.22,1,.36,1), box-shadow 0.2s ease;
       cursor: pointer; text-align: left; border: none; font-family: inherit;
     }
-    .wallet-card:hover { transform: translateY(-4px) rotate(-0.4deg); }
+    .wallet-card:hover { transform: translateY(-3px); }
     .wallet-card::after {
       content: ""; position: absolute; inset: 0; pointer-events: none;
       background: linear-gradient(125deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.04) 38%, transparent 52%, rgba(255,255,255,0.12) 100%);
     }
+    .card-grid-item { width: 100%; max-width: 100%; min-width: 0; overflow: hidden; }
     .card-grid-item .wallet-face {
       position: relative; overflow: hidden;
-      border-radius: 20px; padding: 18px 20px; min-height: 162px;
-      display: flex; flex-direction: column; justify-content: space-between;
+      width: 100%; max-width: 100%; min-width: 0;
+      border-radius: 18px; padding: 16px 18px; min-height: 160px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
       box-shadow: var(--shadow-card);
     }
     .card-grid-item .wallet-face::after {
@@ -464,10 +479,10 @@
     .row { display: flex; align-items: center; }
     .between { display: flex; align-items: center; justify-content: space-between; }
     .wrap { flex-wrap: wrap; }
-    .stack { display: flex; flex-direction: column; }
+    .stack { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
     .g-1 { gap: 6px; } .g-2 { gap: 10px; } .g-3 { gap: 14px; } .g-4 { gap: 18px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
     .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .min0 { min-width: 0; }
     .divider { border: none; border-top: 1px solid var(--line); margin: 0; }
@@ -1675,10 +1690,10 @@
                         </div>
                       ` : ''}
 
-                      <div class="between" style="padding-top: 10px; border-top: 1px solid var(--line);">
+                      <div class="between wrap g-2" style="padding-top: 10px; border-top: 1px solid var(--line);">
                         <button type="button" data-pay-debt="${d.id}" class="btn btn-soft btn-sm">Log Payment</button>
                         <div class="row g-1">
-                          <button type="button" data-edit-debt="${d.id}" class="btn btn-ghost btn-sm">Edit Statement / Due</button>
+                          <button type="button" data-edit-debt="${d.id}" class="btn btn-ghost btn-sm">Edit</button>
                           <button type="button" data-del-debt="${d.id}" class="btn btn-danger btn-sm" aria-label="Remove account">×</button>
                         </div>
                       </div>
